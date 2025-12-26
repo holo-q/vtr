@@ -38,6 +38,18 @@ pub enum Error {
     /// Invalid keycode
     #[error("Invalid keycode: {0}")]
     InvalidKeycode(u8),
+
+    /// Window manager binary not found
+    #[error("Window manager not found: {0}")]
+    WmNotFound(String),
+
+    /// Window manager crashed during startup
+    #[error("Window manager crashed: {0}")]
+    WmCrashed(String),
+
+    /// State comparison failed
+    #[error("State comparison failed: {0}")]
+    ComparisonFailed(String),
 }
 
 pub type Result<T> = std::result::Result<T, Error>;

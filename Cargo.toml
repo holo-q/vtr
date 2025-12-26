@@ -19,6 +19,12 @@ thiserror = "2"
 serde = { version = "1", features = ["derive"] }
 serde_json = "1"
 
+# Tracing infrastructure - first-class execution traces with depth and semantic markers
+tracing = "0.1"
+tracing-subscriber = { version = "0.3", features = ["env-filter", "fmt"] }
+chrono = { version = "0.4", default-features = false, features = ["clock"] }
+nu-ansi-term = "0.50"
+
 # X11 support (optional)
 x11rb = { version = "0.13", features = ["xtest"], optional = true }
 libc = { version = "0.2", optional = true }

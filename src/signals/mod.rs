@@ -11,7 +11,7 @@ mod gradient;
 
 pub use binary::BinarySignal;
 pub use scalar::ScalarSignal;
-pub use vector::VectorSignal;
+pub use vector::{VectorSignal, Dimension};
 pub use gradient::GradientSignal;
 
 /// Direction hint for optimization

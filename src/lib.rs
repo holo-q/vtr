@@ -46,6 +46,9 @@ pub mod recurrence;
 pub mod collector;
 pub mod output;
 
+// Tracing - first-class execution traces with depth and semantic markers
+pub mod trace;
+
 // X11 domain (feature-gated) - X11 testing infrastructure
 #[cfg(feature = "x11")]
 pub mod x11;
@@ -58,7 +61,7 @@ pub use core::{
 
 // Re-exports for ergonomic API - signals
 pub use signals::{
-    Direction, RewardSignal,
+    Direction, RewardSignal, Dimension,
     BinarySignal, ScalarSignal, VectorSignal, GradientSignal,
 };
 
@@ -72,6 +75,10 @@ pub use prompts::{MetaTrigger, TriggerContext, PromptTemplate, MetaReviewPrompte
 // Re-exports for ergonomic API - recurrence
 pub use recurrence::{NeverDone, Action, ActionKind, CoverageAnalyzer, AdversarialGenerator};
 
+// Re-exports for ergonomic API - tracing
+pub use trace::{TraceKind, current_depth, DepthGuard, VtrFormat, VtrLayer, RingBuffer, TraceSnapshot};
+// Note: trace macros (state!, decision!, etc.) are #[macro_export] and already at crate root
+
 // X11 re-exports when feature enabled
 #[cfg(feature = "x11")]
 pub use x11::{
@@ -83,4 +90,11 @@ pub use x11::{
     TestProcess, ProcessState, find_binary,
     Sandbox, apply_env, restore_env,
     Frame, FrameGeometry, ButtonLayout,
+    // Differential testing (WM session management)
+    WmKind, WmSession, WmSessionBuilder,
+    WmStateSnapshot, WindowState,
+    ComparisonResult, Deviation, DeviationKind, Tolerance,
+    // Differential testing (sequence replay)
+    run_differential, run_against_reference, run_sequence_differential,
+    DifferentialContext, SequenceBuilder, SequenceEvent, TestSequence,
 };
