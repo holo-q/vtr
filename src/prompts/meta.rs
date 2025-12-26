@@ -67,7 +67,7 @@ pub trait Prompter {
 ///
 /// # Example
 ///
-/// ```ignore
+/// ```text
 /// use vtr::prompts::MetaReviewPrompter;
 /// use vtr::prompts::triggers::MetaTrigger;
 ///
@@ -139,22 +139,22 @@ impl MetaReviewPrompter {
     /// Calculate number of consecutive results with same pass/fail status
     ///
     /// This detects when the AI is stuck - repeatedly getting the same
-    /// outcome without making progress.
+    /// outcome without making progress. Returns the count of consecutive
+    /// identical outcomes from the start.
     fn calculate_plateau(&self, history: &[VerifyResult]) -> u32 {
-        if history.len() < 2 {
+        if history.is_empty() {
             return 0;
         }
 
-        let mut count = 0u32;
-        let mut prev_passed = history[0].passed;
+        let first_passed = history[0].passed;
+        let mut count = 1u32;  // Start at 1, counting the first element
 
         for result in history.iter().skip(1) {
-            if result.passed == prev_passed {
+            if result.passed == first_passed {
                 count += 1;
             } else {
                 break;
             }
-            prev_passed = result.passed;
         }
 
         count
@@ -240,21 +240,21 @@ mod tests {
     fn test_plateau_calculation() {
         let prompter = MetaReviewPrompter::new();
 
-        // No plateau - alternating pass/fail
+        // Minimal plateau - alternating pass/fail (only first counts)
         let history = vec![
             VerifyResult { passed: false, scalars: vec![] },
             VerifyResult { passed: true, scalars: vec![] },
             VerifyResult { passed: false, scalars: vec![] },
         ];
-        assert_eq!(prompter.calculate_plateau(&history), 0);
+        assert_eq!(prompter.calculate_plateau(&history), 1);
 
-        // Plateau of 2 - three consecutive passes
+        // Plateau of 3 - three consecutive passes
         let history = vec![
             VerifyResult { passed: true, scalars: vec![] },
             VerifyResult { passed: true, scalars: vec![] },
             VerifyResult { passed: true, scalars: vec![] },
         ];
-        assert_eq!(prompter.calculate_plateau(&history), 2);
+        assert_eq!(prompter.calculate_plateau(&history), 3);
     }
 
     #[test]

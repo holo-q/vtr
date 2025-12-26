@@ -125,9 +125,19 @@ impl RewardSignal for GradientSignal {
         // Get percentage change
         let percent = self.delta_percent();
 
+        // Adjust for direction:
+        // - For Minimize: negative percent = improvement, so invert sign
+        // - For Maximize: positive percent = improvement, keep as-is
+        // - For Target: already adjusted in delta_percent
+        let adjusted_percent = match self.direction {
+            Direction::Minimize => -percent,  // Invert so decrease maps to positive
+            Direction::Maximize => percent,
+            Direction::Target(_) => percent,  // Already correct sign from delta_percent
+        };
+
         // Map using tanh for smooth sigmoid
         // ±10% change maps to ±0.4, ±50% maps to ±0.46, ±100% maps to ±0.48
-        let normalized = 0.5 + (percent / 100.0).tanh() * 0.5;
+        let normalized = 0.5 + (adjusted_percent / 100.0).tanh() * 0.5;
 
         normalized.clamp(0.0, 1.0)
     }

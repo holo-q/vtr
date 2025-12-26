@@ -1194,52 +1194,82 @@ Frame inspection:
 - Button layout (close, maximize, minimize)
 - Position (screen coordinates)
 
-## Example Usage Patterns
+## Test Framework Integration
 
-### Basic Test Suite
+VTR extends `cargo test` natively via the `#[vtr::test]` attribute. No separate harness needed.
+
+### Basic Usage
 
 ```rust
-use vtr::{TestCollector, TestResult};
+#[cfg(test)]
+mod tests {
+    use vtr::prelude::*;
 
-let results = TestCollector::new("Integration Tests")
-    .add(TestResult::pass("Setup", "initialized"))
-    .check("Connection", "connected", "failed", || {
-        // connection logic
-        true
-    })
-    .add(TestResult::fail("Teardown", "cleanup failed"))
-    .finish();
+    #[vtr::test]
+    fn connection_works() -> Result<(), Box<dyn std::error::Error>> {
+        let session = connect()?;
 
-results.print();
-if !results.all_passed() {
-    std::process::exit(1);
+        // Emit signals within tests
+        vtr::signal!("latency", session.latency_ms(), target: 100.0, minimize);
+        vtr::checkpoint!("connected");
+
+        Ok(())
+    }
+
+    #[vtr::test]
+    fn window_management() {
+        // Semantic traces for debugging
+        vtr::state!("wm", "init" => "ready");
+
+        let windows = list_windows();
+        vtr::signal!("window_count", windows.len() as f64, target: 3.0);
+
+        assert_eq!(windows.len(), 3);
+    }
 }
+```
+
+Run with `cargo test` - VTR produces rich output:
+
+```
+═══ VTR Report ═══
+Score: 0.92 (target: 1.0)
+
+Tests: 2 passed, 0 failed
+
+Signals:
+  latency:      85ms [████████░░] target=100ms ↓  ✓
+  window_count: 3    [██████████] target=3     =  ✓
+
+Trace:
+  → connection_works
+    ● connected
+  ← connection_works ok (85ms)
+  → window_management
+    ◆ init → ready
+  ← window_management ok (12ms)
+
+Actions:
+  • Coverage at 87% - add tests for error paths
+  • Try adversarial: empty input, boundary values
+
+Status: PASS (but improvements suggested)
 ```
 
 ### Multi-Dimensional Scoring
 
 ```rust
-use vtr::{TestCollector, ScalarSignal, Direction};
+#[vtr::test]
+fn performance_profile() {
+    let stats = run_benchmark();
 
-let results = TestCollector::new("Performance Tests")
-    .add_signal(
-        ScalarSignal::new("Latency")
-            .value(120.0)
-            .range(0.0, 200.0)
-            .target(100.0)
-            .direction(Direction::Minimize)
-    )
-    .add_signal(
-        ScalarSignal::new("Throughput")
-            .value(850.0)
-            .range(0.0, 1000.0)
-            .target(900.0)
-            .direction(Direction::Maximize)
-    )
-    .finish();
+    // Multiple signals per test
+    vtr::signal!("latency_p99", stats.p99_ms, target: 100.0, minimize);
+    vtr::signal!("throughput", stats.rps, target: 1000.0, maximize);
+    vtr::signal!("memory_mb", stats.peak_mb, target: 512.0, minimize);
 
-let aggregate = results.reward_vector().aggregate();
-println!("Overall score: {:.2}", aggregate);
+    // VTR aggregates into vector signal automatically
+}
 ```
 
 ### X11 Integration Test
@@ -1302,49 +1332,38 @@ if context.eval(&trigger) {
 }
 ```
 
-### Never Done Loop
+### The Emergent Loop
 
-```rust
-use vtr::{NeverDone, ActionKind};
+The improvement loop is **emergent**, not coded. VTR runs one-shot, the agent reacts:
 
-let never_done = NeverDone::new()
-    .coverage_target(0.95)
-    .mutation_score_target(0.80);
-
-loop {
-    let results = run_tests();
-
-    if results.all_passed() {
-        let actions = never_done.generate_actions(&results);
-
-        if actions.is_empty() {
-            println!("✅ All targets met!");
-            break;
-        }
-
-        for action in actions {
-            match action.kind {
-                ActionKind::Prompt => {
-                    println!("💭 {}", action.message);
-                }
-                ActionKind::Task => {
-                    println!("📋 TODO: {}", action.message);
-                }
-                ActionKind::MetaReview => {
-                    println!("🔍 Meta-review: {}", action.message);
-                    invoke_analyst(&action.message)?;
-                }
-                ActionKind::Commit => {
-                    println!("✅ {}", action.message);
-                    git_commit(&action.message)?;
-                }
-            }
-        }
-    } else {
-        println!("❌ Tests failed, fixing...");
-    }
-}
 ```
+┌─────────────────────────────────────────────────────────────┐
+│  Agent runs: cargo test                                      │
+│                    ↓                                         │
+│  VTR outputs: Score 0.87, gaps in auth.rs, try empty input   │
+│                    ↓                                         │
+│  Agent reads output, decides what to do                      │
+│                    ↓                                         │
+│  Agent writes code: adds test for auth.rs error path         │
+│                    ↓                                         │
+│  Agent runs: cargo test                                      │
+│                    ↓                                         │
+│  VTR outputs: Score 0.91, mutation: flip == to != at line 52 │
+│                    ↓                                         │
+│  Agent strengthens assertion...                              │
+│                    ↓                                         │
+│  Loop continues until agent is satisfied                     │
+└─────────────────────────────────────────────────────────────┘
+```
+
+VTR's job is to produce **rich enough output** that the agent knows:
+- What's wrong (gaps, failures, weak tests)
+- How wrong (normalized 0.0..1.0 distance from target)
+- What direction to improve (maximize/minimize)
+- Specific actions to try (coverage gaps, mutations, adversarial inputs)
+- When to stop (all targets met, or plateau detected → meta-review)
+
+The agent's agentic behavior creates the loop. VTR just needs to **telegraph clearly**.
 
 ## Integration with Spaceship Ecosystem
 

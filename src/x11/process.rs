@@ -231,6 +231,7 @@ impl TestProcessBuilder {
 ///
 /// Returns the first found path.
 pub fn find_binary(name: &str) -> Option<String> {
+    // Check relative paths (for running from project directory)
     let candidates = [
         format!("target/release/{}", name),
         format!("target/debug/{}", name),
@@ -249,6 +250,19 @@ pub fn find_binary(name: &str) -> Option<String> {
         if output.status.success() {
             if let Ok(path) = String::from_utf8(output.stdout) {
                 return Some(path.trim().to_string());
+            }
+        }
+    }
+
+    // Check well-known locations for spaceship projects
+    if let Ok(home) = std::env::var("HOME") {
+        let spaceship_paths = [
+            format!("{}/Workspace/Lib/{}/target/release/{}", home, name, name),
+            format!("{}/Workspace/Lib/{}/target/debug/{}", home, name, name),
+        ];
+        for path in &spaceship_paths {
+            if std::path::Path::new(path).exists() {
+                return Some(path.clone());
             }
         }
     }

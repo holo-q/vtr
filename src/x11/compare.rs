@@ -46,6 +46,9 @@ pub struct Tolerance {
     /// Ignore desktop assignment differences (default: false)
     pub ignore_desktop: bool,
 
+    /// Ignore global state differences (num_desktops, workarea, etc.)
+    pub ignore_global: bool,
+
     /// States to ignore when comparing (e.g., WM-specific states)
     pub ignore_states: Vec<String>,
 }
@@ -58,6 +61,7 @@ impl Default for Tolerance {
             ignore_frame_diff: false,
             ignore_stacking: false,
             ignore_desktop: false,
+            ignore_global: false,
             ignore_states: vec![],
         }
     }
@@ -94,6 +98,12 @@ impl Tolerance {
         self
     }
 
+    /// Ignore global state (num_desktops, workarea, etc.)
+    pub fn ignore_global(mut self) -> Self {
+        self.ignore_global = true;
+        self
+    }
+
     /// Add state to ignore
     pub fn ignore_state(mut self, state: impl Into<String>) -> Self {
         self.ignore_states.push(state.into());
@@ -111,11 +121,16 @@ impl Tolerance {
     }
 
     /// Common preset: only compare major state, not exact positions
+    ///
+    /// Ignores global state (num_desktops, workarea) and frame differences.
+    /// Good for checking that windows are generally in expected state
+    /// without requiring exact position/configuration match.
     pub fn behavioral() -> Self {
         Self::default()
             .position(50)
             .size(50)
             .ignore_frames()
+            .ignore_global()
     }
 }
 
@@ -237,41 +252,43 @@ impl ComparisonResult {
         let mut deviations = Vec::new();
         let mut windows_matched = 0;
 
-        // Compare global state
-        if expected.active_window != actual.active_window {
-            deviations.push(Deviation {
-                window: 0,
-                kind: DeviationKind::ActiveWindow,
-                expected: format!("{:?}", expected.active_window),
-                actual: format!("{:?}", actual.active_window),
-            });
-        }
+        // Compare global state (skip if ignore_global is set)
+        if !tolerance.ignore_global {
+            if expected.active_window != actual.active_window {
+                deviations.push(Deviation {
+                    window: 0,
+                    kind: DeviationKind::ActiveWindow,
+                    expected: format!("{:?}", expected.active_window),
+                    actual: format!("{:?}", actual.active_window),
+                });
+            }
 
-        if expected.current_desktop != actual.current_desktop && !tolerance.ignore_desktop {
-            deviations.push(Deviation {
-                window: 0,
-                kind: DeviationKind::CurrentDesktop,
-                expected: expected.current_desktop.to_string(),
-                actual: actual.current_desktop.to_string(),
-            });
-        }
+            if expected.current_desktop != actual.current_desktop && !tolerance.ignore_desktop {
+                deviations.push(Deviation {
+                    window: 0,
+                    kind: DeviationKind::CurrentDesktop,
+                    expected: expected.current_desktop.to_string(),
+                    actual: actual.current_desktop.to_string(),
+                });
+            }
 
-        if expected.num_desktops != actual.num_desktops {
-            deviations.push(Deviation {
-                window: 0,
-                kind: DeviationKind::NumDesktops,
-                expected: expected.num_desktops.to_string(),
-                actual: actual.num_desktops.to_string(),
-            });
-        }
+            if expected.num_desktops != actual.num_desktops {
+                deviations.push(Deviation {
+                    window: 0,
+                    kind: DeviationKind::NumDesktops,
+                    expected: expected.num_desktops.to_string(),
+                    actual: actual.num_desktops.to_string(),
+                });
+            }
 
-        if expected.workarea != actual.workarea {
-            deviations.push(Deviation {
-                window: 0,
-                kind: DeviationKind::Workarea,
-                expected: format!("{:?}", expected.workarea),
-                actual: format!("{:?}", actual.workarea),
-            });
+            if expected.workarea != actual.workarea {
+                deviations.push(Deviation {
+                    window: 0,
+                    kind: DeviationKind::Workarea,
+                    expected: format!("{:?}", expected.workarea),
+                    actual: format!("{:?}", actual.workarea),
+                });
+            }
         }
 
         // Compare stacking order
@@ -295,10 +312,13 @@ impl ComparisonResult {
         }
 
         // Compare individual windows
+        // Match windows by name/class since IDs differ across X sessions
         let windows_compared = expected.windows.len();
+        let mut matched_actual_indices: Vec<bool> = vec![false; actual.windows.len()];
 
         for expected_win in &expected.windows {
-            if let Some(actual_win) = actual.get_window(expected_win.id) {
+            if let Some((idx, actual_win)) = find_matching_window(expected_win, &actual.windows) {
+                matched_actual_indices[idx] = true;
                 let win_devs = compare_windows(expected_win, actual_win, tolerance);
                 if win_devs.is_empty() {
                     windows_matched += 1;
@@ -309,20 +329,24 @@ impl ComparisonResult {
                 deviations.push(Deviation {
                     window: expected_win.id,
                     kind: DeviationKind::MissingWindow,
-                    expected: format!("window {:x}", expected_win.id),
+                    expected: format!("window {:x} ({})",
+                        expected_win.id,
+                        expected_win.name.as_deref().unwrap_or("unnamed")),
                     actual: "not found".to_string(),
                 });
             }
         }
 
-        // Check for extra windows in actual
-        for actual_win in &actual.windows {
-            if expected.get_window(actual_win.id).is_none() {
+        // Check for extra windows in actual that weren't matched
+        for (i, actual_win) in actual.windows.iter().enumerate() {
+            if !matched_actual_indices[i] {
                 deviations.push(Deviation {
                     window: actual_win.id,
                     kind: DeviationKind::ExtraWindow,
                     expected: "not expected".to_string(),
-                    actual: format!("window {:x}", actual_win.id),
+                    actual: format!("window {:x} ({})",
+                        actual_win.id,
+                        actual_win.name.as_deref().unwrap_or("unnamed")),
                 });
             }
         }
@@ -419,6 +443,57 @@ impl ComparisonResult {
     pub fn has_state_deviations(&self) -> bool {
         self.deviations.iter().any(|d| matches!(d.kind, DeviationKind::State { .. }))
     }
+}
+
+/// Find a matching window in a list by name/class/type
+///
+/// Since window IDs differ across X sessions, we match windows by:
+/// 1. Window name (WM_NAME / _NET_WM_NAME)
+/// 2. Window class (WM_CLASS)
+/// 3. Window type (_NET_WM_WINDOW_TYPE)
+///
+/// Returns the index and reference to the matching window if found.
+fn find_matching_window<'a>(
+    target: &WindowState,
+    candidates: &'a [WindowState],
+) -> Option<(usize, &'a WindowState)> {
+    // Try to match by name first (most specific)
+    if let Some(ref target_name) = target.name {
+        for (i, candidate) in candidates.iter().enumerate() {
+            if let Some(ref cand_name) = candidate.name {
+                if cand_name == target_name {
+                    return Some((i, candidate));
+                }
+            }
+        }
+    }
+
+    // Try to match by class
+    if let Some(ref target_class) = target.class {
+        for (i, candidate) in candidates.iter().enumerate() {
+            if let Some(ref cand_class) = candidate.class {
+                if cand_class == target_class {
+                    return Some((i, candidate));
+                }
+            }
+        }
+    }
+
+    // Try to match by window type + geometry hash (last resort)
+    if let Some(ref target_type) = target.window_type {
+        for (i, candidate) in candidates.iter().enumerate() {
+            if let Some(ref cand_type) = candidate.window_type {
+                if cand_type == target_type
+                    && candidate.geometry.2 == target.geometry.2  // same width
+                    && candidate.geometry.3 == target.geometry.3  // same height
+                {
+                    return Some((i, candidate));
+                }
+            }
+        }
+    }
+
+    None
 }
 
 /// Compare two individual windows
@@ -518,7 +593,7 @@ mod tests {
             window_type: None,
             mapped: true,
             parent: 0,
-            name: None,
+            name: Some(format!("window_{:x}", id)),  // Give windows names for matching
             class: None,
         }
     }
