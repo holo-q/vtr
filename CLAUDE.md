@@ -120,6 +120,533 @@ Traces provide:
 - Metadata for correlation and debugging
 - Foundation for replay and analysis
 
+---
+
+## Tracing: The T in VTR
+
+> "Program traces are your elevator to heaven. No trace, no elevator."
+
+Tracing is a first-class citizen in VTR. Not logging - **tracing**. The distinction matters.
+
+### Logs vs Traces
+
+```
+Logs:   "connection failed"
+Trace:  src/x11/session.rs:247 XSession::connect → "connection failed"
+```
+
+**Logs** are messages floating in the void. **Traces** are messages situated in code structure.
+The location chain `module:function:file:line` transforms noise into signal.
+
+Without location, you're reading tea leaves. With location, you can follow the execution
+through the circuit and find exactly where things diverged from expectation.
+
+### The Discipline
+
+> **Every decision point traces. Every state change traces. Every boundary crossing traces.**
+
+The code should read like a story when you read its trace. If you can't follow the trace,
+you can't debug the code. This isn't about adding more logs - it's about strategic
+instrumentation at every point where the program makes a choice or changes state.
+
+### Depth Markers: The Call Tree Unfolding
+
+VTR traces show execution depth visually:
+
+```
+10:30:00.123 → XSession::connect display=":99"
+10:30:00.124   → find_display_number
+10:30:00.125     → check_lock_file path="/tmp/.X99-lock"
+10:30:00.126     ← check_lock_file exists=true
+10:30:00.127   ← find_display_number result=99
+10:30:00.128   → open_connection
+10:30:00.129     → RustConnection::connect
+10:30:00.200       ✗ error: "Connection refused"
+10:30:00.200     ← RustConnection::connect err="Connection refused"
+10:30:00.201   ← open_connection err="Connection refused"
+10:30:00.202 ← XSession::connect err="Connection refused"
+```
+
+The arrows show entry (→) and exit (←). Indentation shows depth. You can **see** the
+stack unwinding. The error bubbles up visibly through the call chain.
+
+**Implementation:**
+
+```rust
+#[vtr::trace]  // Wraps function with entry/exit tracing
+fn connect(&mut self) -> Result<()> {
+    // Entry: push depth, emit "→ connect"
+    let result = self.inner_connect()?;
+    // Exit: emit "← connect", pop depth
+    result
+}
+```
+
+**Depth Tree Characters:**
+```
+→     enter (top level)
+│→    enter (nested, parent still open)
+││→   enter (deeper)
+││←   exit (success)
+││←✗  exit (error)
+│←    exit
+←     exit
+```
+
+The tree structure is rendered dim/gray so it provides structure without distraction.
+Your eye naturally flows to the colored semantic markers and messages.
+
+### Semantic Categories
+
+VTR uses semantic categories, not just severity levels. Categories describe *what kind*
+of event occurred, not just how important it is:
+
+| Category | Symbol | Color | Meaning |
+|----------|--------|-------|---------|
+| `boundary` | (none) | magenta | Crossing module/system boundary |
+| `state` | ◆ | yellow | State machine transition |
+| `decision` | ? | blue | Branch point taken |
+| `effect` | ! | red | Side effect (I/O, mutation) |
+| `checkpoint` | ● | green | Milestone reached |
+| `error` | ✗ | red bold | Error occurred |
+
+**Usage:**
+
+```rust
+vtr::state!("connection", Disconnected -> Connecting);
+vtr::decision!(retry_count < max_retries, "retry" | "abort");
+vtr::boundary!("x11", "open_display");
+vtr::effect!("file", "write", path = "/tmp/x");
+vtr::checkpoint!("initialization complete");
+```
+
+**Output:**
+
+```
+10:30:00 → connect
+10:30:00   ◆ state: Disconnected → Connecting
+10:30:00   ┃ boundary: x11::open_display
+10:30:00     ? decision: retry=true reason="transient"
+10:30:00     ● checkpoint: display_ready
+10:30:00   ◆ state: Connecting → Connected
+10:30:00 ← connect
+```
+
+### Visual Language
+
+Every trace element has meaning. Color IS meaning.
+
+```
+┌─────────────────────────────────────────────────────────────────────────┐
+│  DEPTH      CATEGORY    LOCATION              MESSAGE                    │
+├─────────────────────────────────────────────────────────────────────────┤
+│  →          boundary    session.rs:47        XSession::connect          │
+│  │          (magenta)   (dim)                display=":99"              │
+│  │                                           (cyan)  (green)            │
+│  │→         state       session.rs:52        ◆ Disconnected → Connecting│
+│  ││         (yellow)                           (white)     → (cyan)     │
+│  ││→        decision    session.rs:58        ? retry=true               │
+│  │││        (blue)                             (yellow bool)            │
+│  │││→       effect      io.rs:23             ! write path="/tmp/x"      │
+│  ││││       (red)                              (magenta path)           │
+│  │││←       effect                           ! write ok                 │
+│  ││←        decision                         → chose: retry             │
+│  │←         state                            ◆ Connecting → Connected   │
+│  ←          boundary                         XSession::connect ok       │
+└─────────────────────────────────────────────────────────────────────────┘
+```
+
+**Field Syntax Highlighting:**
+- Field names: cyan (`display=`)
+- String values: green (`":99"`)
+- Numeric values: yellow (`42`)
+- Paths: magenta (`/tmp/x`)
+- Booleans: green (true) / red (false)
+- Errors: red bold
+
+### Trace Scopes
+
+Group related events into named regions:
+
+```rust
+vtr::scope!("authentication", {
+    vtr::trace!("checking credentials");
+    let result = auth.verify(creds)?;
+    vtr::trace!("credentials valid");
+});
+```
+
+**Output:**
+
+```
+10:30:00 ┌─ authentication ──────────────────────────┐
+10:30:00 │  checking credentials                     │
+10:30:01 │  credentials valid                        │
+10:30:01 └─ authentication (1.2s) ───────────────────┘
+```
+
+Scopes provide:
+- Visual grouping of related events
+- Timing (how long the scope took)
+- Collapsibility (hide scope internals in summaries)
+- Named regions for querying
+
+### Causality Chains
+
+Link events that caused other events:
+
+```rust
+let cause = vtr::event!("user_click", x = 100, y = 200);
+// ... later ...
+vtr::event!("window_focus", wid = 0x4000001).caused_by(&cause);
+```
+
+**Output:**
+
+```
+10:30:00 [ev-001] user_click x=100 y=200
+10:30:01 [ev-002] window_focus wid=0x4000001 ← caused_by=[ev-001]
+```
+
+When something fails, you can trace backwards through the causality chain to find
+the root cause.
+
+### Adaptive Verbosity
+
+The dream: trace everything, pay for nothing (until you need it).
+
+**Ring Buffer Approach:**
+
+```
+┌─────────────────────────────────────────────────┐
+│              Ring Buffer (last 10K events)       │
+│  ┌───┬───┬───┬───┬───┬───┬───┬───┬───┬───┐     │
+│  │ ● │ ● │ ● │ ● │ ● │ ● │ ● │ ● │ ● │ ● │ ←──  │
+│  └───┴───┴───┴───┴───┴───┴───┴───┴───┴───┘     │
+│        ↓                                         │
+│   On success: discard                            │
+│   On failure: DUMP → prompt                      │
+└─────────────────────────────────────────────────┘
+```
+
+Always tracing at full verbosity into an in-memory ring buffer. Zero disk I/O during
+normal operation. On failure, the last N events materialize. You get the full context
+leading up to the error without paying the cost when things work.
+
+```rust
+pub struct AdaptiveTracer {
+    buffer: RingBuffer<TraceEvent>,
+    capacity: usize,
+}
+
+impl AdaptiveTracer {
+    /// On error, materialize the ring buffer contents
+    pub fn dump_on_error(&self) -> Vec<TraceEvent> {
+        self.buffer.drain()
+    }
+}
+```
+
+**Level Escalation (alternative):**
+
+```
+Normal:  INFO ─────────────────────●─────────────────→
+                                   │ error detected
+                                   ▼
+Escalated:                    DEBUG ════════════════→
+```
+
+Miss the "before" but capture the "after". Good for understanding what happened
+next, but the ring buffer approach is more powerful for root cause analysis.
+
+### Trace Compression
+
+Reduce noise without losing information.
+
+**Loop Compression:**
+
+```
+// Instead of:
+10:30:00 → retry attempt=1
+10:30:00 ← retry failed
+10:30:01 → retry attempt=2
+10:30:01 ← retry failed
+10:30:02 → retry attempt=3
+10:30:02 ← retry failed
+
+// Show:
+10:30:00 ↻ retry ×3 (all failed) [2s total]
+```
+
+**Stable State Elision:**
+
+```
+// Instead of:
+10:30:00 ● heartbeat ok
+10:30:01 ● heartbeat ok
+... (100 more)
+
+// Show:
+10:30:00 ● heartbeat ok (×104, stable for 103s)
+```
+
+**Pattern Collapse:**
+
+```
+// Instead of every iteration:
+→ process_item id=1
+← process_item
+→ process_item id=2
+...
+
+// Show:
+→ process_item ×1000 (ids 1..1000) [avg 2.3ms each]
+```
+
+### Trace Queries
+
+The trace is data. Query it.
+
+```bash
+# Only state transitions
+vtr trace --category=state
+
+# Top-level calls only
+vtr trace --depth=1
+
+# Everything after first error
+vtr trace --since-first=error
+
+# Context window around event
+vtr trace --around=ev-42 --window=10
+
+# Slowest functions
+vtr trace --slow=10
+
+# Path through specific module
+vtr trace --through=x11::session
+```
+
+**Programmatic queries:**
+
+```rust
+let trace = vtr::capture(|| {
+    run_test();
+});
+
+// Query the captured trace
+let state_changes = trace.filter(|e| e.category == Category::State);
+let slow_calls = trace.filter(|e| e.duration > Duration::from_millis(100));
+let error_context = trace.window_around(|e| e.is_error(), 10);
+```
+
+### Trace Correlation
+
+Track a logical operation across boundaries with correlation IDs:
+
+```rust
+let trace_id = vtr::trace_id();  // "tr-a1b2c3"
+
+vtr::with_trace_id(trace_id, || {
+    connect()?;      // [tr-a1b2c3] → connect
+    authenticate()?; // [tr-a1b2c3] → authenticate
+    operate()?;      // [tr-a1b2c3] → operate
+});
+```
+
+In multi-process or async systems:
+
+```
+Process A [tr-a1b2c3]: → send_request
+Process B [tr-a1b2c3]: → handle_request    ← same trace_id
+Process B [tr-a1b2c3]: ← handle_request
+Process A [tr-a1b2c3]: ← send_request
+```
+
+Follow a logical operation across process boundaries.
+
+### Trace Budgets
+
+Too much tracing is a smell. Enforce limits:
+
+```rust
+#[vtr::trace_budget(max_events = 1000, max_depth = 10)]
+fn should_be_simple() {
+    // If this function produces >1000 trace events
+    // or nests >10 deep, something is wrong
+}
+```
+
+Trace budget violation = test failure. Forces simplicity.
+
+### Trace Profiles
+
+Configure tracing behavior for different contexts:
+
+```toml
+# ~/Workspace/tracing.toml
+
+[profiles.interactive]
+depth = "unlimited"
+categories = ["all"]
+format = "tree"
+color = true
+
+[profiles.ci]
+depth = 3
+categories = ["state", "error", "boundary", "checkpoint"]
+format = "compact"
+color = false
+
+[profiles.production]
+depth = 1
+categories = ["error"]
+format = "json"
+ring_buffer = 1000
+```
+
+```rust
+vtr::init_tracing(Profile::from_env());  // VTR_TRACE_PROFILE=ci
+```
+
+### Trace Invariants
+
+Assert properties about the trace itself:
+
+```rust
+#[vtr::trace_invariant]
+fn no_concurrent_cpu_scheduling(trace: &Trace) -> bool {
+    // No two TaskScheduled events with same cpu within 1ms
+    for window in trace.events().windows(2) {
+        if let [a, b] = window {
+            if a.is("TaskScheduled") && b.is("TaskScheduled")
+               && a.field("cpu") == b.field("cpu")
+               && (b.timestamp - a.timestamp) < Duration::from_millis(1) {
+                return false;
+            }
+        }
+    }
+    true
+}
+```
+
+The trace becomes a verification target. VTR checks properties of the execution
+history, not just final state.
+
+### Trace Patterns for Prompt Generation
+
+Build a pattern library that generates prompts:
+
+```rust
+vtr::trace_pattern! {
+    name: "connection_retry_exhaustion",
+    pattern: [
+        Event("connect", _),
+        Event("retry", _),  // 3+ consecutive
+        Event("retry", _),
+        Event("retry", _),
+        Event("error", { kind: "exhausted" }),
+    ],
+    prompt: r#"
+        Connection failed after multiple retries.
+        Check:
+        1. Is the server actually running?
+        2. Is the address correct?
+        3. Network/firewall issues?
+    "#,
+}
+```
+
+When this pattern appears in a trace, VTR generates the associated prompt automatically.
+
+### The Prompt Pipeline
+
+When a test fails, VTR captures the trace and generates a debugging prompt:
+
+```
+┌─────────────────────────────────────────────────┐
+│  Test: test_connection_retry                     │
+│  Result: FAILED                                  │
+├─────────────────────────────────────────────────┤
+│  Trace (last 20 events):                         │
+│                                                  │
+│  → connect display=":99"                         │
+│    ◆ Disconnected → Connecting                   │
+│    │→ open_socket                                │
+│    │← open_socket ok                             │
+│    │→ authenticate                               │
+│    │  ? method="MIT-MAGIC-COOKIE-1"              │
+│    │  ! read path="/home/user/.Xauthority"       │
+│    │  ✗ error: "Permission denied"        ← HERE │
+│    │←✗ authenticate err                          │
+│    ◆ Connecting → Failed                         │
+│  ←✗ connect err="auth failed"                    │
+├─────────────────────────────────────────────────┤
+│  Analysis:                                       │
+│  1. Socket opened successfully                   │
+│  2. Auth method: MIT-MAGIC-COOKIE-1              │
+│  3. Failed reading .Xauthority (permission)      │
+│                                                  │
+│  Suggestion: Check read permissions on           │
+│  ~/.Xauthority for the test user.                │
+└─────────────────────────────────────────────────┘
+```
+
+The trace IS the debugging context. AI reads the trace, sees the failure point,
+suggests the fix based on the visible execution path.
+
+### Integration with spaceship-std
+
+VTR tracing builds on `spaceship-std` logging infrastructure:
+
+```rust
+// spaceship-std provides the foundation
+use spaceship_std::init_logging;
+
+// VTR adds semantic tracing on top
+use vtr::tracing::{state, decision, boundary, effect, checkpoint};
+
+fn main() {
+    // Initialize with spaceship-std (journald + stderr)
+    spaceship_std::init_logging!("my-app", &args.logging);
+
+    // Use VTR semantic macros
+    state!("app", Init -> Ready);
+    checkpoint!("startup complete");
+}
+```
+
+**Output format (from spaceship-std):**
+
+```
+14:30:00.123 DEBUG my_app:connect:session.rs:47 ◆ state: Init → Ready
+             │     │      │       │             │
+             │     │      │       │             └─ message with semantic marker
+             │     │      │       └─ file:line (situates in code)
+             │     │      └─ function name from #[instrument]
+             │     └─ module path
+             └─ timestamp
+```
+
+The location chain `module:function:file:line` is always shown. This is VTR's
+core principle: traces must be situated in code structure to be useful.
+
+### Tracing Discipline Checklist
+
+When instrumenting code for VTR:
+
+- [ ] Every public function has `#[instrument]` or `#[vtr::trace]`
+- [ ] State machine transitions use `vtr::state!()`
+- [ ] Branch points use `vtr::decision!()`
+- [ ] External calls use `vtr::boundary!()`
+- [ ] Side effects use `vtr::effect!()`
+- [ ] Milestones use `vtr::checkpoint!()`
+- [ ] Error paths include context in the trace
+- [ ] Long operations have intermediate progress traces
+- [ ] Async boundaries preserve trace correlation IDs
+
+The goal: reading the trace tells the complete story of execution
+
 ### RewardVector
 
 Multi-dimensional scoring aggregation:
