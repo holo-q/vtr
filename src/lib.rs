@@ -49,6 +49,30 @@ pub mod output;
 // Tracing - first-class execution traces with depth and semantic markers
 pub mod trace;
 
+// Test harness - #[vtr::test] support
+pub mod harness;
+
+// Prelude - convenient imports for test files
+pub mod prelude;
+
+// Re-export proc-macros from vtr-macros crate
+// This allows users to write #[vtr::test] instead of #[vtr_macros::test]
+//
+// Test framework:
+pub use vtr_macros::test;
+//
+// Tier 1 instrumentation attributes (lightweight, production-safe):
+// Note: Uses `on_` prefix to avoid conflict with declarative macros (checkpoint!, boundary!, effect!)
+//
+// | Attribute | Purpose |
+// |-----------|---------|
+// | #[vtr::on_checkpoint("name")] | emit checkpoint on function entry |
+// | #[vtr::on_boundary("system")] | emit boundary crossing on entry |
+// | #[vtr::on_effect("kind")] | emit effect on entry |
+// | #[vtr::instrument] | entry/exit with timing |
+// | #[vtr::trace_errors] | emit trace_error on Result::Err return |
+pub use vtr_macros::{instrument, on_boundary, on_checkpoint, on_effect, trace_errors};
+
 // X11 domain (feature-gated) - X11 testing infrastructure
 #[cfg(feature = "x11")]
 pub mod x11;
@@ -78,6 +102,14 @@ pub use recurrence::{NeverDone, Action, ActionKind, CoverageAnalyzer, Adversaria
 // Re-exports for ergonomic API - tracing
 pub use trace::{TraceKind, current_depth, DepthGuard, VtrFormat, VtrLayer, RingBuffer, TraceSnapshot};
 // Note: trace macros (state!, decision!, etc.) are #[macro_export] and already at crate root
+
+// Re-exports for ergonomic API - correlation (trace IDs for cross-boundary tracking)
+pub use trace::{
+    with_trace_id, generate_trace_id, current_trace_id, extract_trace_id, CorrelationId,
+};
+
+// Re-exports for ergonomic API - harness
+pub use harness::{VtrTestCase, VtrTestResult, VtrContext, VtrReport, emit_signal, run_test};
 
 // X11 re-exports when feature enabled
 #[cfg(feature = "x11")]
