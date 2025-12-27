@@ -248,17 +248,28 @@ The trace IS a recording:
 - `#[vtr::instrument]` - entry/exit with timing
 - `#[vtr::trace_errors]` - emit trace_error on Result::Err return
 
-### Phase 2: Tier 2 Attributes
-- `#[vtr::branches]`
-- `#[vtr::state_machine("name", observe = "field")]`
-- `#[vtr::async_lifecycle]`
-- `#[vtr::resource("name")]` with `#[acquire]`/`#[release]`
+### Phase 2: Tier 2 Attributes ✅ IMPLEMENTED
+- `#[vtr::branches]` ✅ - inject decision!() at every if/match branch
+- `#[vtr::state_machine("name", observe = "field")]` ✅ - emit state!() on field changes
+- `#[vtr::async_lifecycle]` ✅ - track async spawn/complete with duration
+- `#[vtr::resource("name")]` ✅ - track resource acquire/release with duration
 
-### Phase 3: Tier 3 Stroboscope
-- `#[vtr::stroboscope]`
-- AST serialization and hashing
-- Value interning
-- Reconstruction tooling
+### Phase 3: Tier 3 Stroboscope ✅ IMPLEMENTED (core)
+**Feature-gated**: Requires `vtr = { features = ["stroboscope"] }` (EXPENSIVE - dev/debug only)
+
+- `#[vtr::stroboscope]` ✅ - total execution capture:
+  - Function entry with parameter names, types, and values
+  - Every let binding with variable name and bound value
+  - Every if condition: actual boolean result + branch taken (then/else)
+  - Every match: which arm pattern matched
+  - Function exit with return value and duration
+  - Recursive: handles nested blocks, loops, closures, async blocks
+  - `skip = (var)`: exclude specific variables from logging
+
+**Not yet implemented** (future work):
+- AST serialization and hashing for deduplication
+- Value interning for large values
+- Binary trace format
 
 ### Phase 4: Reconstruction Tools
 - `vtr-replay`: Step through traces

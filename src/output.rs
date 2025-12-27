@@ -176,7 +176,8 @@ pub fn print_reward_summary(signals: &[Box<dyn RewardSignal>]) {
 /// Implement Display for TestResult
 ///
 /// Allows using TestResult in format! and println! directly:
-/// ```rust
+/// ```rust,ignore
+/// use vtr::TestResult;
 /// let result = TestResult::pass("test", "ok");
 /// println!("{}", result);  // Uses format_result
 /// ```

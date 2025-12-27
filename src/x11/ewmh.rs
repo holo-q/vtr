@@ -398,6 +398,69 @@ impl<'a> Ewmh<'a> {
         Ok(())
     }
 
+    /// Minimize window using WM_CHANGE_STATE (IconicState)
+    ///
+    /// This is the ICCCM way to minimize windows. EWMH doesn't have a
+    /// direct minimize action - _NET_WM_STATE_HIDDEN is set by the WM
+    /// in response to this message.
+    pub fn minimize_window(&self, window: Window) -> Result<()> {
+        let wm_change_state = self.intern_atom(b"WM_CHANGE_STATE")?;
+
+        // IconicState = 3 (from ICCCM)
+        let event = ClientMessageEvent::new(
+            32,
+            window,
+            wm_change_state,
+            ClientMessageData::from([3u32, 0, 0, 0, 0]), // IconicState
+        );
+
+        self.conn.send_event(
+            false,
+            self.root,
+            EventMask::SUBSTRUCTURE_REDIRECT | EventMask::SUBSTRUCTURE_NOTIFY,
+            event,
+        )?;
+        self.conn.flush()?;
+
+        Ok(())
+    }
+
+    /// Move and resize window using _NET_MOVERESIZE_WINDOW
+    ///
+    /// This is the portable way to resize windows across WMs.
+    /// Gravity is NorthWest (1) by default.
+    pub fn move_resize_window(
+        &self,
+        window: Window,
+        x: i32,
+        y: i32,
+        width: u32,
+        height: u32,
+    ) -> Result<()> {
+        let atom = self.intern_atom(b"_NET_MOVERESIZE_WINDOW")?;
+
+        // Flags: gravity (bits 0-7) | x (bit 8) | y (bit 9) | width (bit 10) | height (bit 11) | source (bits 12-13)
+        // gravity=1 (NorthWest), all fields present, source=1 (app)
+        let flags: u32 = 1 | (1 << 8) | (1 << 9) | (1 << 10) | (1 << 11) | (1 << 12);
+
+        let event = ClientMessageEvent::new(
+            32,
+            window,
+            atom,
+            ClientMessageData::from([flags, x as u32, y as u32, width, height]),
+        );
+
+        self.conn.send_event(
+            false,
+            self.root,
+            EventMask::SUBSTRUCTURE_REDIRECT | EventMask::SUBSTRUCTURE_NOTIFY,
+            event,
+        )?;
+        self.conn.flush()?;
+
+        Ok(())
+    }
+
     // ═══════════════════════════════════════════════════════════════════════════════
     // GEOMETRY HELPERS
     // ═══════════════════════════════════════════════════════════════════════════════

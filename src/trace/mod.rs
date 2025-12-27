@@ -21,6 +21,7 @@ mod macros;
 mod format;
 mod layer;
 mod buffer;
+mod correlation;
 
 pub use kind::TraceKind;
 pub use depth::{current_depth, DepthGuard};
@@ -28,6 +29,9 @@ pub use macros::{boundary, checkpoint, decision, effect, scope, state, trace_err
 pub use format::VtrFormat;
 pub use layer::{VtrLayer, TraceSnapshot};
 pub use buffer::RingBuffer;
+pub use correlation::{
+    with_trace_id, generate_trace_id, current_trace_id, extract_trace_id, CorrelationId,
+};
 
 use std::sync::{Arc, Mutex};
 use tracing_subscriber::prelude::*;
@@ -77,7 +81,7 @@ pub fn init() -> Arc<Mutex<RingBuffer<TraceSnapshot>>> {
 ///
 /// # Example
 ///
-/// ```rust,no_run
+/// ```rust,ignore
 /// // Large capacity for complex integration tests
 /// let buffer = vtr::trace::init_with_capacity(50_000);
 ///

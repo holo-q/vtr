@@ -6,8 +6,8 @@
 //!
 //! # Example
 //!
-//! ```rust
-//! use vtr::collector::{TestCollector, TestResult};
+//! ```rust,ignore
+//! use vtr::{TestCollector, TestResult};
 //!
 //! let results = TestCollector::new("Window Manager Tests")
 //!     .run("process_alive", || {

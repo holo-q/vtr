@@ -19,7 +19,7 @@ use tracing_subscriber::layer::{Context, Layer};
 use tracing_subscriber::registry::LookupSpan;
 
 use super::buffer::RingBuffer;
-use super::depth::current_depth;
+use super::correlation::CorrelationId;
 use super::kind::TraceKind;
 
 /// Snapshot of a trace event for the ring buffer
@@ -41,6 +41,13 @@ pub struct TraceSnapshot {
     pub file: Option<String>,
     /// Source line (if available)
     pub line: Option<u32>,
+    /// Correlation ID for tracking logical operations across async boundaries
+    ///
+    /// Set via `with_trace_id()` in the correlation module. Enables filtering
+    /// and reconstruction of operation traces from the ring buffer. When parallel
+    /// operations interleave their traces, the correlation ID threads through
+    /// the chaos to identify which events belong to which logical operation.
+    pub trace_id: Option<String>,
 }
 
 impl TraceSnapshot {
@@ -171,8 +178,10 @@ where
         // Depth tracking handled via DepthGuard in semantic macros
     }
 
-    fn on_event(&self, event: &tracing::Event<'_>, _ctx: Context<'_, S>) {
-        let depth = current_depth();
+    fn on_event(&self, event: &tracing::Event<'_>, ctx: Context<'_, S>) {
+        // Use span ancestry for depth (async-safe) instead of thread-local storage.
+        // Thread-local breaks when tokio tasks migrate between threads.
+        let depth = ctx.event_scope(event).map_or(0, |scope| scope.count()) as u32;
         let metadata = event.metadata();
 
         // Use full EventVisitor to capture message, kind, and all fields
@@ -181,6 +190,17 @@ where
 
         // Use extracted kind or fall back to Event
         let kind = visitor.kind.unwrap_or(TraceKind::Event);
+
+        // Extract correlation ID from span extensions (walks up ancestry)
+        // This enables filtering ring buffer events by logical operation
+        let trace_id = ctx.event_scope(event).and_then(|scope| {
+            for span in scope {
+                if let Some(correlation) = span.extensions().get::<CorrelationId>() {
+                    return Some(correlation.0.clone());
+                }
+            }
+            None
+        });
 
         let snapshot = TraceSnapshot {
             depth,
@@ -191,6 +211,7 @@ where
             fields: visitor.fields,
             file: metadata.file().map(|s| s.to_string()),
             line: metadata.line(),
+            trace_id,
         };
 
         if let Ok(mut buffer) = self.buffer.lock() {
@@ -306,6 +327,7 @@ mod tests {
             fields: vec![],
             file: Some("main.rs".to_string()),
             line: Some(42),
+            trace_id: None,
         };
 
         let line = snapshot.format_line(false);
@@ -325,6 +347,7 @@ mod tests {
             fields: vec![],
             file: None,
             line: None,
+            trace_id: None,
         };
 
         let line = snapshot.format_line(false);
@@ -347,6 +370,7 @@ mod tests {
             ],
             file: None,
             line: None,
+            trace_id: None,
         };
 
         let line = snapshot.format_line(false);
@@ -366,6 +390,7 @@ mod tests {
             fields: vec![("reason".to_string(), "timeout".to_string())],
             file: Some("net.rs".to_string()),
             line: Some(100),
+            trace_id: None,
         };
 
         let line = snapshot.format_line(true);
@@ -398,6 +423,7 @@ mod tests {
                 fields: vec![],
                 file: None,
                 line: None,
+                trace_id: None,
             };
             let line = snapshot.format_line(false);
             assert!(
@@ -408,5 +434,26 @@ mod tests {
                 line
             );
         }
+    }
+
+    #[test]
+    fn snapshot_with_trace_id() {
+        // Verify trace_id is correctly stored for correlation filtering
+        let snapshot = TraceSnapshot {
+            depth: 0,
+            kind: TraceKind::Event,
+            target: "test".to_string(),
+            name: "event".to_string(),
+            message: "correlated event".to_string(),
+            fields: vec![],
+            file: None,
+            line: None,
+            trace_id: Some("tr-00000001".to_string()),
+        };
+
+        // trace_id is used for filtering/querying the ring buffer, not for display
+        assert_eq!(snapshot.trace_id, Some("tr-00000001".to_string()));
+        let line = snapshot.format_line(false);
+        assert!(line.contains("correlated event"));
     }
 }

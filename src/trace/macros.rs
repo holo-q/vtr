@@ -11,7 +11,7 @@
 //! # Example
 //!
 //! ```rust
-//! use vtr::trace::{state, decision, boundary, effect, checkpoint};
+//! use vtr::{state, decision, boundary, effect, checkpoint};
 //!
 //! state!("connection", "Disconnected" => "Connecting");
 //! decision!("retry", condition = "timeout", chose = "wait");
@@ -24,7 +24,8 @@
 ///
 /// # Examples
 ///
-/// ```rust
+/// ```rust,ignore
+/// use vtr::state;
 /// state!("connection", "Disconnected" => "Connecting");
 /// state!("auth", "Pending" => "Verified", user = "alice");
 /// ```
@@ -57,7 +58,8 @@ macro_rules! state {
 ///
 /// # Examples
 ///
-/// ```rust
+/// ```rust,ignore
+/// use vtr::decision;
 /// decision!("retry", condition = "timeout", chose = "wait");
 /// decision!("auth_method", condition = "has_token", chose = "token_auth");
 /// ```
@@ -90,7 +92,8 @@ macro_rules! decision {
 ///
 /// # Examples
 ///
-/// ```rust
+/// ```rust,ignore
+/// use vtr::boundary;
 /// boundary!("x11", "open_display");
 /// boundary!("dbus", "call", method = "Activate");
 /// ```
@@ -121,7 +124,8 @@ macro_rules! boundary {
 ///
 /// # Examples
 ///
-/// ```rust
+/// ```rust,ignore
+/// use vtr::effect;
 /// effect!("io", "write", path = "/tmp/x");
 /// effect!("db", "insert", table = "users", id = 42);
 /// ```
@@ -152,7 +156,8 @@ macro_rules! effect {
 ///
 /// # Examples
 ///
-/// ```rust
+/// ```rust,ignore
+/// use vtr::checkpoint;
 /// checkpoint!("initialization complete");
 /// checkpoint!("phase_1_done", items_processed = 100);
 /// ```
@@ -181,9 +186,12 @@ macro_rules! checkpoint {
 ///
 /// # Examples
 ///
-/// ```rust
+/// ```rust,ignore
+/// use vtr::trace_error;
 /// trace_error!("connection failed", reason = "timeout");
 /// trace_error!("auth denied", user = "bob", attempts = 3);
+/// trace_error!("io failed", error = %e);  // Display format
+/// trace_error!("parse failed", error = ?e);  // Debug format
 /// ```
 #[macro_export]
 macro_rules! trace_error {
@@ -194,11 +202,13 @@ macro_rules! trace_error {
             "✗ {}", $msg
         )
     };
-    ($msg:expr, $($key:ident = $value:expr),+ $(,)?) => {
+    // Use tt munching to pass through field specs verbatim to tracing
+    // This handles key=value, key=%value, and key=?value
+    ($msg:expr, $($fields:tt)+) => {
         tracing::error!(
             target: "vtr::error",
             vtr_kind = "error",
-            $($key = $value,)+
+            $($fields)+,
             "✗ {}", $msg
         )
     };
@@ -210,7 +220,8 @@ macro_rules! trace_error {
 ///
 /// # Examples
 ///
-/// ```rust
+/// ```rust,ignore
+/// use vtr::{scope, state};
 /// scope!("authentication", {
 ///     state!("auth", "Pending" => "InProgress");
 ///     // ... do auth

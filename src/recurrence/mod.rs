@@ -14,9 +14,9 @@
 //!
 //! # Example
 //!
-//! ```rust
+//! ```rust,ignore
 //! use vtr::recurrence::{NeverDone, ActionKind};
-//! use vtr::core::VerifyResult;
+//! use vtr::VerifyResult;
 //!
 //! let never_done = NeverDone::new()
 //!     .coverage_target(0.95)

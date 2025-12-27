@@ -9,6 +9,12 @@ description = "Proc-macros for VTR test framework (#[vtr::test])"
 [lib]
 proc-macro = true
 
+[features]
+default = []
+# Tier 3: Full execution reconstruction (EXPENSIVE - dev/debug only)
+# Enables #[vtr::stroboscope] for total AST-level tracing
+stroboscope = []
+
 [dependencies]
 proc-macro2 = "1"
 quote = "1"

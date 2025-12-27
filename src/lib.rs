@@ -72,6 +72,25 @@ pub use vtr_macros::test;
 // | #[vtr::instrument] | entry/exit with timing |
 // | #[vtr::trace_errors] | emit trace_error on Result::Err return |
 pub use vtr_macros::{instrument, on_boundary, on_checkpoint, on_effect, trace_errors};
+//
+// Tier 2 instrumentation attributes (structural, debug builds):
+//
+// | Attribute | Purpose |
+// |-----------|---------|
+// | #[vtr::branches] | inject decision!() at every if/match branch |
+// | #[vtr::state_machine("name", observe = "field")] | emit state!() on field changes |
+// | #[vtr::async_lifecycle] | track async spawn/complete with duration |
+// | #[vtr::resource("name")] | track resource acquire/release with duration |
+pub use vtr_macros::{async_lifecycle, branches, resource, state_machine};
+//
+// Tier 3 instrumentation attributes (feature-gated - EXPENSIVE):
+// Enable with: vtr = { features = ["stroboscope"] }
+//
+// | Attribute | Purpose |
+// |-----------|---------|
+// | #[vtr::stroboscope] | total execution capture - entry/exit, all let bindings, all branches |
+#[cfg(feature = "stroboscope")]
+pub use vtr_macros::stroboscope;
 
 // X11 domain (feature-gated) - X11 testing infrastructure
 #[cfg(feature = "x11")]

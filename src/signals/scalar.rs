@@ -56,6 +56,44 @@ impl ScalarSignal {
         }
     }
 
+    /// Create a signal targeting a specific value (neither maximize nor minimize)
+    ///
+    /// Best when value matches target exactly. Used for precision metrics,
+    /// timing requirements, or any case where a specific value is optimal.
+    pub fn target(name: impl Into<String>, value: f64, target: f64) -> Self {
+        Self {
+            name: name.into(),
+            value,
+            target,
+            direction: Direction::Target(target),
+            weight: 1.0,
+            unit: None,
+        }
+    }
+
+    /// Create a signal with explicit range bounds
+    ///
+    /// While ScalarSignal doesn't store min/max internally (normalization uses
+    /// value/target ratio), this constructor documents expected ranges and
+    /// is here for API completeness with the signal! macro.
+    pub fn with_range(
+        name: impl Into<String>,
+        value: f64,
+        _min: f64,  // For future use / documentation
+        _max: f64,  // For future use / documentation
+        target: f64,
+        direction: Direction,
+    ) -> Self {
+        Self {
+            name: name.into(),
+            value,
+            target,
+            direction,
+            weight: 1.0,
+            unit: None,
+        }
+    }
+
     /// Set target value
     pub fn with_target(mut self, target: f64) -> Self {
         self.target = target;

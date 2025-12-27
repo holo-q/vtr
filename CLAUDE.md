@@ -1,8 +1,19 @@
 # VTR: Verifier-Trace-Reward Orchestration Protocol
 
+VTR is **THE tracing library for AI-assisted development**. It transforms execution
+traces from passive logs into active debugging companions that guide agents toward
+correct behavior.
+
 VTR is a multi-dimensional testing framework designed for AI-assisted development.
 Instead of binary pass/fail, tests produce continuous metrics, traces, and contextual
 prompts that guide improvement toward perfection.
+
+**Key differentiators:**
+- **Async-safe depth tracking** via span ancestry (not thread-local)
+- **Semantic categories** (state/decision/effect/boundary) not just severity levels
+- **Ring buffer capture** for zero-cost tracing until failure
+- **Correlation IDs** for tracking operations across async boundaries
+- **Continuous reward signals** for gradient-based optimization
 
 ## Philosophy: Tests as Reward Signals
 
@@ -60,6 +71,21 @@ VTR Orchestration
 │   ├── TestCollector: builder for test suites
 │   ├── TestResults: aggregated results
 │   └── Output formatters: human-readable summaries
+│
+├── Test Harness (#[vtr::test] framework)
+│   ├── VtrTestCase: inventory-registered test metadata
+│   ├── VtrTestResult: per-test outcome with signals
+│   ├── VtrContext: thread-local signal collector
+│   ├── VtrReport: aggregated report generation
+│   ├── signal!: declarative signal emission macro
+│   └── run_test: wrapper for test execution
+│
+├── Tracing (first-class execution traces)
+│   ├── TraceKind: semantic event categories
+│   ├── VtrLayer: tracing-subscriber layer
+│   ├── VtrFormat: custom formatter with depth
+│   ├── RingBuffer: adaptive trace storage
+│   └── Semantic macros: state!, decision!, etc.
 │
 └── X11 Domain (feature-gated)
     ├── XSession: Xvfb/Xephyr orchestration
@@ -198,6 +224,8 @@ Your eye naturally flows to the colored semantic markers and messages.
 
 ### Semantic Categories
 
+> **Status:** ✅ Implemented - `src/trace/macros.rs`
+
 VTR uses semantic categories, not just severity levels. Categories describe *what kind*
 of event occurred, not just how important it is:
 
@@ -266,6 +294,8 @@ Every trace element has meaning. Color IS meaning.
 
 ### Trace Scopes
 
+> **Status:** Vision - not yet implemented
+
 Group related events into named regions:
 
 ```rust
@@ -293,6 +323,8 @@ Scopes provide:
 
 ### Causality Chains
 
+> **Status:** Vision - not yet implemented
+
 Link events that caused other events:
 
 ```rust
@@ -312,6 +344,8 @@ When something fails, you can trace backwards through the causality chain to fin
 the root cause.
 
 ### Adaptive Verbosity
+
+> **Status:** ✅ Implemented - `src/trace/buffer.rs` (RingBuffer)
 
 The dream: trace everything, pay for nothing (until you need it).
 
@@ -361,6 +395,8 @@ next, but the ring buffer approach is more powerful for root cause analysis.
 
 ### Trace Compression
 
+> **Status:** Vision - not yet implemented
+
 Reduce noise without losing information.
 
 **Loop Compression:**
@@ -405,6 +441,8 @@ Reduce noise without losing information.
 
 ### Trace Queries
 
+> **Status:** Vision - CLI not yet implemented. Programmatic queries via RingBuffer available.
+
 The trace is data. Query it.
 
 ```bash
@@ -442,6 +480,8 @@ let error_context = trace.window_around(|e| e.is_error(), 10);
 
 ### Trace Correlation
 
+> **Status:** Vision - not yet implemented
+
 Track a logical operation across boundaries with correlation IDs:
 
 ```rust
@@ -467,6 +507,8 @@ Follow a logical operation across process boundaries.
 
 ### Trace Budgets
 
+> **Status:** Vision - not yet implemented
+
 Too much tracing is a smell. Enforce limits:
 
 ```rust
@@ -480,6 +522,8 @@ fn should_be_simple() {
 Trace budget violation = test failure. Forces simplicity.
 
 ### Trace Profiles
+
+> **Status:** Vision - not yet implemented
 
 Configure tracing behavior for different contexts:
 
@@ -511,6 +555,8 @@ vtr::init_tracing(Profile::from_env());  // VTR_TRACE_PROFILE=ci
 
 ### Trace Invariants
 
+> **Status:** Vision - not yet implemented
+
 Assert properties about the trace itself:
 
 ```rust
@@ -534,6 +580,8 @@ The trace becomes a verification target. VTR checks properties of the execution
 history, not just final state.
 
 ### Trace Patterns for Prompt Generation
+
+> **Status:** Vision - not yet implemented
 
 Build a pattern library that generates prompts:
 
@@ -1198,6 +1246,31 @@ Frame inspection:
 
 VTR extends `cargo test` natively via the `#[vtr::test]` attribute. No separate harness needed.
 
+### signal! Macro Syntax
+
+The `signal!` macro emits metrics during test execution:
+
+```rust
+// Basic syntax variants:
+vtr::signal!("metric_name", value, target: target_value, minimize);  // Lower is better
+vtr::signal!("metric_name", value, target: target_value, maximize);  // Higher is better
+vtr::signal!("metric_name", value, target: target_value);            // Target-specific
+
+// With range (documentation-only, uses tuple syntax):
+vtr::signal!("coverage", 0.85, range: (0.0, 1.0), target: 0.95, maximize);
+
+// All arguments can be expressions:
+vtr::signal!("latency", stats.p99(), target: config.max_latency, minimize);
+```
+
+**Direction semantics:**
+- `minimize`: `target / value` (clamped 0..1) - latency, memory, errors
+- `maximize`: `value / target` (clamped 0..1) - coverage, throughput, accuracy
+- (omitted): Target-specific with tolerance - precision targets like frame timing
+
+**Context requirement:** Signals require an active `VtrContext` (via `with_context()` or
+`#[vtr::test]`). Signals emitted outside context are silently ignored (no panic).
+
 ### Basic Usage
 
 ```rust
@@ -1210,7 +1283,7 @@ mod tests {
         let session = connect()?;
 
         // Emit signals within tests
-        vtr::signal!("latency", session.latency_ms(), target: 100.0, minimize);
+        vtr::signal!("latency_ms", session.latency_ms(), target: 100.0, minimize);
         vtr::checkpoint!("connected");
 
         Ok(())
@@ -1222,7 +1295,7 @@ mod tests {
         vtr::state!("wm", "init" => "ready");
 
         let windows = list_windows();
-        vtr::signal!("window_count", windows.len() as f64, target: 3.0);
+        vtr::signal!("window_count", windows.len() as f64, target: 3.0, maximize);
 
         assert_eq!(windows.len(), 3);
     }
@@ -1275,34 +1348,46 @@ fn performance_profile() {
 ### X11 Integration Test
 
 ```rust
-use vtr::x11::{XSessionBuilder, Backend, Input, Ewmh, wait_for};
+use vtr::prelude::*;
+use vtr::x11::{XSessionBuilder, Backend, Input, Ewmh, wait_for, button};
 
-let session = XSessionBuilder::new()
-    .backend(Backend::Xephyr)
-    .build()?;
+#[vtr::test]
+#[vtr::requires(x11)]  // Skip if no X11 available
+fn panel_receives_click() -> Result<(), Box<dyn std::error::Error>> {
+    let session = XSessionBuilder::new()
+        .backend(Backend::Xephyr)
+        .build()?;
 
-session.start()?;
+    vtr::boundary!("x11", "session_start");
+    session.start()?;
 
-let input = Input::connect(&session.display())?;
-let ewmh = Ewmh::connect(&session.display())?;
+    let input = Input::connect(&session.display())?;
+    let ewmh = Ewmh::connect(&session.display())?;
 
-// Launch application
-let app = TestProcess::new("xfce4-panel")
-    .env("DISPLAY", &session.display())
-    .spawn()?;
+    // Launch application
+    let app = TestProcess::new("xfce4-panel")
+        .env("DISPLAY", &session.display())
+        .spawn()?;
 
-// Wait for window
-let window = wait_for(|| ewmh.find_window_by_name("Panel"))?;
+    // Wait for window with timing signal
+    let start = std::time::Instant::now();
+    let window = wait_for(|| ewmh.find_window_by_name("Panel"))?;
+    vtr::signal!("window_appear_ms", start.elapsed().as_millis() as f64, target: 1000.0, minimize);
 
-// Interact
-input.move_to(100, 50)?;
-input.click(button::LEFT)?;
+    vtr::checkpoint!("panel visible");
 
-// Verify
-let active = ewmh.get_active_window()?;
-assert_eq!(active, window);
+    // Interact
+    vtr::effect!("input", "click", x = 100, y = 50);
+    input.move_to(100, 50)?;
+    input.click(button::LEFT)?;
 
-session.stop()?;
+    // Verify
+    let active = ewmh.get_active_window()?;
+    assert_eq!(active, window);
+
+    vtr::state!("test", "running" => "complete");
+    Ok(())
+}
 ```
 
 ### Meta-Review Trigger
@@ -1364,6 +1449,105 @@ VTR's job is to produce **rich enough output** that the agent knows:
 - When to stop (all targets met, or plateau detected → meta-review)
 
 The agent's agentic behavior creates the loop. VTR just needs to **telegraph clearly**.
+
+## Harness API
+
+The harness module (`vtr::harness`) provides the infrastructure for signal collection during tests.
+
+### VtrContext
+
+Thread-local context that collects signals during test execution:
+
+```rust
+use vtr::harness::{VtrContext, with_context, has_context, emit_signal};
+use vtr::ScalarSignal;
+
+// Execute code with signal collection
+let (result, context) = with_context(|| {
+    // Signals emitted here are captured
+    vtr::signal!("latency_ms", 85.0, target: 100.0, minimize);
+    vtr::signal!("coverage", 0.92, target: 0.95, maximize);
+    42  // Return value
+});
+
+assert_eq!(result, 42);
+assert_eq!(context.signals.len(), 2);
+
+// Check context availability
+assert!(!has_context());  // No context outside with_context()
+
+// Manual signal emission (usually use signal! macro instead)
+emit_signal(ScalarSignal::minimize("test", 1.0, 2.0));
+```
+
+**Key properties:**
+- Thread-local storage (tests can run in parallel)
+- Signals emitted outside `with_context()` are silently ignored
+- `with_context()` returns both the closure result and the collected context
+
+### VtrTestCase
+
+Metadata for inventory-registered tests:
+
+```rust
+pub struct VtrTestCase {
+    pub name: &'static str,           // "my_test"
+    pub module: &'static str,         // "my_crate::tests"
+    pub file: &'static str,           // "src/lib.rs"
+    pub line: u32,                    // 42
+    pub test_fn: fn() -> VtrTestResult,
+    pub should_panic: bool,
+    pub ignore: bool,
+    pub timeout: Option<Duration>,
+}
+```
+
+Tests marked with `#[vtr::test]` are automatically registered via `inventory::submit!`.
+
+### VtrTestResult
+
+Per-test execution outcome:
+
+```rust
+pub struct VtrTestResult {
+    pub passed: bool,
+    pub signals: Vec<ScalarSignal>,
+    pub traces: Vec<TraceSnapshot>,
+    pub duration: Duration,
+    pub error: Option<String>,
+}
+```
+
+Use `vtr::harness::run_test()` to execute a test function and capture results:
+
+```rust
+use vtr::harness::run_test;
+
+let result = run_test(|| {
+    vtr::signal!("metric", 0.9, target: 1.0, maximize);
+    Ok::<_, std::io::Error>(())
+});
+
+assert!(result.passed);
+assert_eq!(result.signals.len(), 1);
+```
+
+### VtrReport
+
+Aggregated report from multiple test results:
+
+```rust
+use vtr::harness::VtrReport;
+
+let report = VtrReport::from_results(vec![result1, result2, result3]);
+report.print();  // Rich formatted output with colors, progress bars
+```
+
+Report includes:
+- Test pass/fail summary
+- Aggregate score across all signals
+- Per-signal status with progress bars
+- Suggested actions from NeverDone analysis
 
 ## Integration with Spaceship Ecosystem
 
@@ -1477,6 +1661,242 @@ Meta-review workflow:
 4. Parse analyst recommendations
 5. Apply changes or create tasks
 
+## Async-Safe Depth Tracking
+
+VTR uses **span-based depth tracking**, not thread-local storage. This is critical for async
+code where tokio tasks migrate between threads.
+
+### The Problem with Thread-Local Depth
+
+Thread-local depth counters break in async contexts:
+
+```
+Task A starts on thread 1, depth=0 → 1
+Task A awaits, gets parked
+Task B runs on thread 1, depth=1 → 2  // Wrong! Inherits A's depth
+Task A resumes on thread 2, depth=0   // Wrong! Lost its depth
+```
+
+### The Solution: Span Ancestry
+
+VtrLayer computes depth by walking the span ancestry chain:
+
+```rust
+// In VtrLayer::on_event()
+let depth = ctx.event_scope(event)
+    .map_or(0, |scope| scope.count()) as u32;
+```
+
+Each span represents one level of nesting. When an async task migrates threads, its span
+context travels with it. The depth is always correct because it's computed from the logical
+call structure, not the physical thread stack.
+
+### How It Works
+
+```
+┌─────────────────────────────────────────────────────────────────┐
+│  Thread 1               Thread 2               Thread 3        │
+├─────────────────────────────────────────────────────────────────┤
+│  span A (depth 0)       span B (depth 0)       span C (depth 0)│
+│    │                      │                      │             │
+│    ├─ span A1 (depth 1)   ├─ span B1 (depth 1)  │             │
+│    │    │                 │    │                │             │
+│    │    └─ event ────────►│────►  resumes here  │             │
+│    │        depth = 2     │      depth = 2 ✓    │             │
+│    │                      │      (span count)   │             │
+└─────────────────────────────────────────────────────────────────┘
+```
+
+When an event is emitted, VTR counts the spans in the current scope. This count IS the
+depth, and it's always correct regardless of which thread the task is running on.
+
+### Correlation IDs for Parallel Operations
+
+For operations that span multiple async tasks, VTR extracts correlation IDs from span
+extensions:
+
+```rust
+// Walk up the span ancestry looking for correlation ID
+let trace_id = ctx.event_scope(event).and_then(|scope| {
+    for span in scope {
+        if let Some(correlation) = span.extensions().get::<CorrelationId>() {
+            return Some(correlation.0.clone());
+        }
+    }
+    None
+});
+```
+
+This enables filtering ring buffer events by logical operation, even when multiple
+parallel operations interleave their traces.
+
+### Usage
+
+No special setup required. Use `#[tracing::instrument]` or VTR's semantic macros and depth
+tracking Just Works:
+
+```rust
+#[tracing::instrument]
+async fn outer() {
+    // depth = 1
+    vtr::checkpoint!("outer started");
+
+    inner().await;  // Task may migrate threads here
+
+    vtr::checkpoint!("outer finished");  // depth still = 1
+}
+
+#[tracing::instrument]
+async fn inner() {
+    // depth = 2, regardless of which thread we're on
+    vtr::effect!("io", "read", path = "/data");
+}
+```
+
+## VTR: THE Tracing Library for AI-Assisted Development
+
+VTR is not just another logging framework. It's the **canonical tracing infrastructure**
+for AI-assisted development workflows where agents (like Claude Code) debug and improve
+code based on execution traces.
+
+### Why VTR Exists
+
+Traditional logging is designed for humans. AI agents need:
+
+1. **Structured traces**: Not strings to parse, but typed events with known schemas
+2. **Depth visualization**: Call trees that show execution structure at a glance
+3. **Semantic categories**: Not just severity (info/debug/warn) but meaning (state/decision/effect)
+4. **Ring buffers**: Full verbosity capture with zero cost until failure
+5. **Correlation IDs**: Track logical operations across async boundaries
+6. **Reward signals**: Continuous metrics, not just pass/fail
+
+VTR provides all of this in a cohesive package optimized for the AI-assisted development
+loop: run tests → read traces → fix code → repeat.
+
+### The AI Development Loop
+
+```
+┌─────────────────────────────────────────────────────────────┐
+│  1. Agent runs: cargo test                                    │
+│                    ↓                                         │
+│  2. VTR outputs: structured trace with depth, semantics      │
+│                    ↓                                         │
+│  3. Agent reads trace, locates issue via structure           │
+│                    ↓                                         │
+│  4. Agent fixes code, guided by trace context                │
+│                    ↓                                         │
+│  5. Loop until traces show correct behavior                  │
+└─────────────────────────────────────────────────────────────┘
+```
+
+VTR's job is to make step 3 trivial. The trace should tell the complete story of
+what happened, where it happened, and why it matters.
+
+## Babel Integration Example
+
+Babel (the Claude Code session orchestrator) demonstrates full VTR integration for a
+production async Rust daemon.
+
+### Cargo.toml Dependencies
+
+```toml
+# VTR tracing - structured semantic traces with depth visualization
+# Provides semantic macros: state!, decision!, boundary!, effect!, checkpoint!
+# VtrLayer captures events to ring buffer for parallel operation debugging
+vtr = { path = "../../Lib/vtr" }
+once_cell = "1"  # Lazy static initialization for VTR buffer
+
+# Logging foundation
+spaceship-std = { version = "0.1", path = "../../Lib/spaceship-std" }
+tracing = "0.1"
+```
+
+### Ring Buffer Setup
+
+```rust
+use vtr::trace::{VtrLayer, RingBuffer, TraceSnapshot};
+use std::sync::{Arc, Mutex};
+
+/// VTR ring buffer capacity - 50K events for substantial parallel operation history
+const VTR_BUFFER_CAPACITY: usize = 50_000;
+
+/// Global VTR buffer handle - captures all tracing events for debugging
+pub static VTR_BUFFER: once_cell::sync::OnceCell<Arc<Mutex<RingBuffer<TraceSnapshot>>>> =
+    once_cell::sync::OnceCell::new();
+
+/// Get the VTR ring buffer handle for event inspection
+/// Returns None if daemon logging hasn't been initialized yet
+pub fn vtr_buffer() -> Option<Arc<Mutex<RingBuffer<TraceSnapshot>>>> {
+    VTR_BUFFER.get().cloned()
+}
+```
+
+### Semantic Trace Usage
+
+```rust
+use vtr::{effect, state, decision, checkpoint, boundary, trace_error, scope};
+
+// State machine transitions - yellow diamond marker
+state!("session", format!("{:?}", old_state) => format!("{:?}", new_state),
+    kitty_id = window.kitty_id,
+    workspace = workspace
+);
+
+// Checkpoints - green dot marker for milestones
+checkpoint!("session_discovered",
+    kitty_id = window.kitty_id,
+    session = short_id,
+    title = truncated_title
+);
+
+// Boundary crossings - magenta, marks external domain entry
+boundary!("kitty", "get_scrollback", socket = socket);
+boundary!("xfconf", "set", property = property, value = value);
+boundary!("wmctrl", "move-to-workspace", window = id, workspace = ws);
+
+// Effects - red exclamation, marks side effects
+effect!("ipc", "send", event = event_name, subscribers = count);
+
+// Scoped operations - groups related events
+vtr::scope!("poll_cycle", {
+    // All events inside share the scope context
+    process_windows().await;
+    update_fingerprints().await;
+});
+```
+
+### Why This Matters for Babel
+
+Babel orchestrates multiple parallel async operations:
+- Watching kitty panes (polling)
+- Watching ~/.claude (inotify)
+- Processing IPC requests (concurrent)
+- Matching fingerprints (CPU-intensive)
+
+Without VTR's async-safe depth tracking and ring buffer, debugging these interleaved
+operations would be nearly impossible. With VTR:
+
+1. **Depth shows structure**: Even as tasks hop threads, trace depth accurately reflects
+   logical nesting
+2. **Ring buffer captures history**: On error, dump last 50K events for full context
+3. **Semantic markers guide analysis**: Looking for state changes? Filter by `◆`.
+   Looking for external calls? Filter by `boundary`.
+
+### Reading Babel's Traces
+
+```
+14:30:00.123 → poll_cycle
+14:30:00.124   ┃ boundary: kitty::list_windows socket="/tmp/kitty-1000-0"
+14:30:00.130   ◆ state: session Idle → Thinking kitty_id=42 workspace=3
+14:30:00.131   ● checkpoint: session_discovered kitty_id=42 session=a1b2c3d4
+14:30:00.132   ┃ boundary: xfconf::set property="/title/3" value="claude - project"
+14:30:00.140 ← poll_cycle
+```
+
+The trace tells the story: poll cycle ran, queried kitty, detected state change,
+discovered session, updated XFCE title. Each line is situated in the code, each
+marker tells you what kind of operation occurred.
+
 ## Design Principles
 
 ### 1. Continuous Over Binary
@@ -1519,7 +1939,39 @@ Prefer detailed traces over summary results:
 - Supports root cause analysis
 - Provides learning corpus
 
+## Implementation Status
+
+The following features are **implemented and working**:
+
+| Component | Status | Notes |
+|-----------|--------|-------|
+| Signal types (Scalar, Binary, Vector, Gradient) | ✅ Complete | `src/signals/` |
+| `#[vtr::test]` attribute macro | ✅ Complete | `vtr-macros/` |
+| `signal!` declarative macro | ✅ Complete | `src/harness/macros.rs` |
+| Thread-local VtrContext | ✅ Complete | `src/harness/context.rs` |
+| VtrReport with rich formatting | ✅ Complete | `src/harness/report.rs` |
+| TestCollector & TestResults | ✅ Complete | `src/collector.rs` |
+| Semantic trace macros | ✅ Complete | `src/trace/macros.rs` |
+| VtrLayer & VtrFormat | ✅ Complete | `src/trace/layer.rs`, `format.rs` |
+| RingBuffer for adaptive tracing | ✅ Complete | `src/trace/buffer.rs` |
+| NeverDone recurrence | ✅ Complete | `src/recurrence/` |
+| MetaTrigger & PromptTemplate | ✅ Complete | `src/prompts/` |
+| X11 domain (feature-gated) | ✅ Complete | `src/x11/` |
+
+**Workspace structure:**
+```
+Lib/vtr/
+├── Cargo.toml              # Workspace root
+├── src/                    # Main vtr crate
+├── vtr-macros/             # Proc-macro crate (#[vtr::test])
+├── tests/                  # Integration tests
+├── examples/               # Usage examples
+└── docs/                   # Additional documentation
+```
+
 ## Future Directions
+
+The following are **vision/roadmap** items not yet implemented:
 
 ### Reward Learning
 

@@ -1,3 +1,6 @@
+[workspace]
+members = [".", "vtr-macros"]
+
 [package]
 name = "vtr"
 version = "0.1.0"
@@ -12,7 +15,10 @@ categories = ["development-tools::testing"]
 [features]
 default = []
 x11 = ["dep:x11rb", "dep:libc", "dep:bytemuck"]
-full = ["x11"]
+# Tier 3: Full execution reconstruction (EXPENSIVE - dev/debug only)
+# Enables #[vtr::stroboscope] for total AST-level tracing
+stroboscope = ["vtr-macros/stroboscope"]
+full = ["x11", "stroboscope"]
 
 [dependencies]
 thiserror = "2"
@@ -25,10 +31,16 @@ tracing-subscriber = { version = "0.3", features = ["env-filter", "fmt"] }
 chrono = { version = "0.4", default-features = false, features = ["clock"] }
 nu-ansi-term = "0.50"
 
+# Test harness support - #[vtr::test] integration
+inventory = "0.3"
+libtest-mimic = "0.7"
+atty = "0.2"  # TTY detection for colored output
+vtr-macros = { path = "./vtr-macros" }
+
 # X11 support (optional)
 x11rb = { version = "0.13", features = ["xtest"], optional = true }
 libc = { version = "0.2", optional = true }
 bytemuck = { version = "1", optional = true }
 
 [dev-dependencies]
-# None yet
+futures = { version = "0.3", default-features = false, features = ["executor"] }
