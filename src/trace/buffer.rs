@@ -3,8 +3,30 @@
 //! VTR uses a ring buffer to trace everything at full verbosity into memory.
 //! Zero disk I/O during normal operation. On failure, the buffer materializes
 //! to provide full context leading up to the error.
+//!
+//! ## Block-Wide Collapse
+//!
+//! The `drain_collapsed()` method applies pattern detection to fold repeated
+//! span-aligned blocks, dramatically reducing output for stable-state loops.
+//!
+//! ```text
+//! // Instead of 90 lines of repeated poll cycles:
+//! → poll needs=0
+//! ← poll
+//! → poll needs=0
+//! ← poll
+//! ... (×28 more)
+//!
+//! // drain_collapsed() produces:
+//! → poll needs=0
+//! ← poll
+//! [×29 more]
+//! ```
 
 use std::collections::VecDeque;
+
+use super::layer::TraceSnapshot;
+use super::patterns::{collapse_recursive, CollapsedOutput};
 
 /// Fixed-capacity ring buffer that discards oldest items when full
 ///
@@ -68,6 +90,45 @@ impl<T> RingBuffer<T> {
 impl<T> Default for RingBuffer<T> {
     fn default() -> Self {
         Self::new(10_000)
+    }
+}
+
+// ═══════════════════════════════════════════════════════════════════════════════
+// TraceSnapshot-specific methods
+// ═══════════════════════════════════════════════════════════════════════════════
+
+impl RingBuffer<TraceSnapshot> {
+    /// Drain all items with block-wide collapse applied
+    ///
+    /// Unlike `drain()` which returns raw events, this method applies
+    /// pattern detection to fold repeated span-aligned blocks.
+    ///
+    /// # Algorithm
+    ///
+    /// 1. Parse events into span tree (→ content ←)
+    /// 2. Recursively collapse inner spans first
+    /// 3. Group consecutive same-structure spans by hash
+    /// 4. Emit first occurrence + collapse indicator for repetitions
+    ///
+    /// # Example
+    ///
+    /// ```rust,ignore
+    /// let events = buffer.drain_collapsed();
+    /// for event in events {
+    ///     println!("{}", event.format_colored(0));
+    /// }
+    /// ```
+    pub fn drain_collapsed(&mut self) -> Vec<CollapsedOutput> {
+        let events = self.drain();
+        collapse_recursive(&events)
+    }
+
+    /// Peek at collapsed view without draining
+    ///
+    /// Useful for inspecting the buffer without consuming it.
+    pub fn peek_collapsed(&self) -> Vec<CollapsedOutput> {
+        let events: Vec<_> = self.iter().cloned().collect();
+        collapse_recursive(&events)
     }
 }
 

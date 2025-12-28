@@ -31,6 +31,10 @@ tracing-subscriber = { version = "0.3", features = ["env-filter", "fmt"] }
 chrono = { version = "0.4", default-features = false, features = ["clock"] }
 nu-ansi-term = "0.50"
 
+# Pattern detection for block-wide collapse (span-aligned temporal pattern folding)
+rayon = "1.10"      # Parallel iterators for retrospective pattern detection
+fxhash = "0.2"      # Fast non-crypto hash for structural block comparison
+
 # Test harness support - #[vtr::test] integration
 inventory = "0.3"
 libtest-mimic = "0.7"
