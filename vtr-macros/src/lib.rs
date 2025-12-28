@@ -1021,6 +1021,24 @@ fn instrument_expr(expr: &syn::Expr, fn_name: &str) -> syn::Expr {
     }
 }
 
+/// Check if a condition string is tracing-internal (from expanded tracing macros)
+///
+/// When `#[vtr::branches]` is placed after `#[instrument]`, it sees the expanded
+/// tracing macro code which contains internal conditionals like `tracing::level_enabled!`.
+/// We skip instrumenting these to avoid noise.
+///
+/// This makes attribute ordering irrelevant - `#[vtr::branches]` works correctly
+/// whether placed before or after `#[instrument]`.
+fn is_tracing_internal(cond_str: &str) -> bool {
+    // Patterns from expanded tracing/tracing-subscriber macros
+    cond_str.contains("tracing :: level_enabled")
+        || cond_str.contains("tracing :: if_log_enabled")
+        || cond_str.contains("tracing::level_enabled")
+        || cond_str.contains("tracing::if_log_enabled")
+        || cond_str.contains(":: tracing :: Level ::")
+        || cond_str.contains("__tracing_")  // internal tracing identifiers
+}
+
 /// Instrument an if expression with decision! calls in each branch
 fn instrument_if(expr_if: &syn::ExprIf, fn_name: &str) -> syn::ExprIf {
     // Convert condition to string for logging
@@ -1031,6 +1049,20 @@ fn instrument_if(expr_if: &syn::ExprIf, fn_name: &str) -> syn::ExprIf {
         .split_whitespace()
         .collect::<Vec<_>>()
         .join(" ");
+
+    // Skip tracing-internal conditionals (from expanded #[instrument] macros)
+    // Still recurse into branches to catch user code nested inside
+    if is_tracing_internal(&cond_str) {
+        return syn::ExprIf {
+            attrs: expr_if.attrs.clone(),
+            if_token: expr_if.if_token,
+            cond: Box::new(instrument_expr(&expr_if.cond, fn_name)),
+            then_branch: instrument_block(&expr_if.then_branch, fn_name),
+            else_branch: expr_if.else_branch.as_ref().map(|(else_token, else_expr)| {
+                (*else_token, Box::new(instrument_expr(else_expr, fn_name)))
+            }),
+        };
+    }
 
     // Instrument the then branch
     let then_decision = quote! {

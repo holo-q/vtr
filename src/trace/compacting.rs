@@ -430,6 +430,47 @@ fn extract_vtr_kind(target: &str, message: &str) -> String {
     String::new()
 }
 
+/// Transform a string value for display
+///
+/// Applies automatic transformations to reduce noise:
+/// - `Some("value")` → `value`
+/// - `None` → `-`
+/// - `/long/path/to/file.txt` → `file.txt` (paths shortened to basename)
+///
+/// These transformations happen automatically without requiring annotations.
+fn transform_value(s: &str) -> String {
+    let s = s.trim();
+
+    // Strip Some(...) wrapper
+    if s.starts_with("Some(") && s.ends_with(')') {
+        let inner = &s[5..s.len() - 1];
+        // Remove quotes if present
+        let inner = inner.trim();
+        let inner = if inner.starts_with('"') && inner.ends_with('"') && inner.len() >= 2 {
+            &inner[1..inner.len() - 1]
+        } else {
+            inner
+        };
+        return transform_value(inner); // Recurse to handle nested or path
+    }
+
+    // Replace None with dash
+    if s == "None" {
+        return "-".to_string();
+    }
+
+    // Shorten absolute paths to basename
+    if s.starts_with('/') && s.contains('/') && !s.contains(' ') {
+        if let Some(basename) = s.rsplit('/').next() {
+            if !basename.is_empty() {
+                return basename.to_string();
+            }
+        }
+    }
+
+    s.to_string()
+}
+
 /// Format location string with smart truncation (mirrors vtr/format.rs)
 fn format_location(file: &str, func: Option<&str>, line: u32, width: usize) -> String {
     let filename = file.rsplit('/').next().unwrap_or(file);
@@ -599,6 +640,9 @@ impl Visit for VtrMessageVisitor {
         if field.name() == "message" {
             self.message = value.to_string();
         } else if !Self::should_skip_field(field.name()) {
+            // Transform value: strip Some(...), shorten paths
+            let value = transform_value(value);
+
             if !self.fields.is_empty() {
                 self.fields.push(' ');
             }
@@ -617,13 +661,17 @@ impl Visit for VtrMessageVisitor {
         if field.name() == "message" {
             self.message = format!("{:?}", value);
         } else if !Self::should_skip_field(field.name()) {
+            // Format first, then transform: strip Some(...), shorten paths
+            let formatted = format!("{:?}", value);
+            let value = transform_value(&formatted);
+
             if !self.fields.is_empty() {
                 self.fields.push(' ');
             }
             if self.color {
-                let _ = write!(self.fields, "\x1b[36m{}\x1b[0m={:?}", field.name(), value);
+                let _ = write!(self.fields, "\x1b[36m{}\x1b[0m=\"\x1b[32m{}\x1b[0m\"", field.name(), value);
             } else {
-                let _ = write!(self.fields, "{}={:?}", field.name(), value);
+                let _ = write!(self.fields, "{}=\"{}\"", field.name(), value);
             }
         }
     }
