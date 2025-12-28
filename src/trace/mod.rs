@@ -22,6 +22,7 @@ mod format;
 mod layer;
 mod buffer;
 mod correlation;
+mod compacting;
 
 pub use kind::TraceKind;
 pub use depth::{current_depth, DepthGuard};
@@ -32,6 +33,7 @@ pub use buffer::RingBuffer;
 pub use correlation::{
     with_trace_id, generate_trace_id, current_trace_id, extract_trace_id, CorrelationId,
 };
+pub use compacting::CompactingStderrLayer;
 
 use std::sync::{Arc, Mutex};
 use tracing_subscriber::prelude::*;
