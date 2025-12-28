@@ -240,6 +240,30 @@ where
     }
 }
 
+/// VTR internal fields to filter from output.
+/// These are emitted by semantic macros (boundary!, state!, effect!, etc.)
+/// but duplicate information already present in the message itself.
+const VTR_INTERNAL_FIELDS: &[&str] = &[
+    "vtr_kind",     // Event type marker (already shown as semantic symbol)
+    "system",       // From boundary! - already in message "system::operation"
+    "operation",    // From boundary!/effect! - already in message
+    "effect_type",  // From effect! - already in message "! type::operation"
+    "from",         // From state! - already in message "from -> to"
+    "to",           // From state! - already in message
+    "machine",      // From state! - state machine name
+    "name",         // From checkpoint!/decision! - already in message
+    "condition",    // From decision! - already in message
+    "chose",        // From decision! - already in message
+    "scope",        // From scope! - already in message
+    "duration_ms",  // From scope! - already in message
+];
+
+/// Check if a field name is a VTR internal field that should be filtered
+#[inline]
+fn is_vtr_internal_field(name: &str) -> bool {
+    VTR_INTERNAL_FIELDS.contains(&name)
+}
+
 /// Field visitor that applies syntax highlighting to field values
 ///
 /// Highlights different value types with distinct colors:
@@ -261,7 +285,7 @@ impl<'a, 'w> SyntaxHighlightVisitor<'a, 'w> {
     where
         F: FnOnce(&mut Writer<'_>, bool) -> fmt::Result,
     {
-        // "message" and "vtr_kind" fields don't get name= prefix
+        // "message" field is special - render without name= prefix
         if name == "message" {
             if !self.is_first {
                 write!(self.writer, " ")?;
@@ -270,12 +294,16 @@ impl<'a, 'w> SyntaxHighlightVisitor<'a, 'w> {
             return value_writer(self.writer, self.color);
         }
 
-        // Skip internal vtr_kind field from output (it's used for semantic markers)
-        if name == "vtr_kind" {
+        // Skip VTR internal fields - they duplicate info already in the message
+        // This reduces output from:
+        //   "system::operation system="foo" operation="bar" socket="..."
+        // to:
+        //   "system::operation socket="..."
+        if is_vtr_internal_field(name) {
             return Ok(());
         }
 
-        // Other fields: name=value with cyan field name
+        // User-provided fields: name=value with cyan field name
         if !self.is_first {
             write!(self.writer, " ")?;
         }
