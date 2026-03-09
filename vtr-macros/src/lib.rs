@@ -694,27 +694,36 @@ fn expand_instrument(args: InstrumentArgs, input: ItemFn) -> syn::Result<TokenSt
 
     let all_fields: Vec<&TokenStream2> = param_fields.iter().chain(extra_fields.iter()).collect();
 
-    let entry_log = if all_fields.is_empty() {
+    // Create a proper tracing span for nesting support.
+    // The span provides depth context; entry/exit events show timing.
+    // Uses debug level so traces are suppressed unless RUST_LOG=debug.
+    let span_create = if all_fields.is_empty() {
         quote! {
-            tracing::info!(
+            let __vtr_span = tracing::debug_span!(
                 target: "vtr::instrument",
-                vtr_kind = "scope_enter",
-                "→ {}", #fn_name_str
+                #fn_name_str
             );
         }
     } else {
         quote! {
-            tracing::info!(
+            let __vtr_span = tracing::debug_span!(
                 target: "vtr::instrument",
-                vtr_kind = "scope_enter",
-                #(#all_fields,)*
-                "→ {}", #fn_name_str
+                #fn_name_str,
+                #(#all_fields),*
             );
         }
     };
 
+    let entry_log = quote! {
+        tracing::debug!(
+            target: "vtr::instrument",
+            vtr_kind = "scope_enter",
+            "→ {}", #fn_name_str
+        );
+    };
+
     let exit_log = quote! {
-        tracing::info!(
+        tracing::debug!(
             target: "vtr::instrument",
             vtr_kind = "scope_exit",
             duration_ms = __vtr_elapsed.as_millis() as u64,
@@ -722,27 +731,36 @@ fn expand_instrument(args: InstrumentArgs, input: ItemFn) -> syn::Result<TokenSt
         );
     };
 
+    // Use span.in_scope() for sync, span.instrument() for async
+    // This ensures proper nesting and depth calculation
     let expanded = if is_async {
         quote! {
             #(#attrs)*
             #vis #sig {
-                #entry_log
-                let __vtr_start = std::time::Instant::now();
-                let __vtr_result = async move #block.await;
-                let __vtr_elapsed = __vtr_start.elapsed();
-                #exit_log
-                __vtr_result
+                use tracing::Instrument;
+                #span_create
+                async move {
+                    #entry_log
+                    let __vtr_start = std::time::Instant::now();
+                    let __vtr_result = async move #block.await;
+                    let __vtr_elapsed = __vtr_start.elapsed();
+                    #exit_log
+                    __vtr_result
+                }.instrument(__vtr_span).await
             }
         }
     } else {
         quote! {
             #(#attrs)*
             #vis #sig {
+                #span_create
+                let __vtr_guard = __vtr_span.enter();
                 #entry_log
                 let __vtr_start = std::time::Instant::now();
                 let __vtr_result = (|| #block)();
                 let __vtr_elapsed = __vtr_start.elapsed();
                 #exit_log
+                drop(__vtr_guard);
                 __vtr_result
             }
         }

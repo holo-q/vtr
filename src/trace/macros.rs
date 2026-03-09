@@ -32,7 +32,7 @@
 #[macro_export]
 macro_rules! state {
     ($machine:expr, $from:expr => $to:expr) => {
-        tracing::info!(
+        tracing::debug!(
             target: "vtr::state",
             vtr_kind = "state",
             machine = $machine,
@@ -42,7 +42,7 @@ macro_rules! state {
         )
     };
     ($machine:expr, $from:expr => $to:expr, $($key:ident = $value:expr),+ $(,)?) => {
-        tracing::info!(
+        tracing::debug!(
             target: "vtr::state",
             vtr_kind = "state",
             machine = $machine,
@@ -56,6 +56,9 @@ macro_rules! state {
 
 /// Emit a decision/branch trace event (?)
 ///
+/// Uses debug level since these are often auto-injected by #[vtr::branches].
+/// Set RUST_LOG=debug to see branch decisions.
+///
 /// # Examples
 ///
 /// ```rust,ignore
@@ -66,7 +69,7 @@ macro_rules! state {
 #[macro_export]
 macro_rules! decision {
     ($name:expr, condition = $cond:expr, chose = $choice:expr) => {
-        tracing::info!(
+        tracing::debug!(
             target: "vtr::decision",
             vtr_kind = "decision",
             name = $name,
@@ -76,7 +79,7 @@ macro_rules! decision {
         )
     };
     ($name:expr, condition = $cond:expr, chose = $choice:expr, $($key:ident = $value:expr),+ $(,)?) => {
-        tracing::info!(
+        tracing::debug!(
             target: "vtr::decision",
             vtr_kind = "decision",
             name = $name,
@@ -100,7 +103,7 @@ macro_rules! decision {
 #[macro_export]
 macro_rules! boundary {
     ($system:expr, $operation:expr) => {
-        tracing::info!(
+        tracing::debug!(
             target: "vtr::boundary",
             vtr_kind = "boundary",
             system = $system,
@@ -109,7 +112,7 @@ macro_rules! boundary {
         )
     };
     ($system:expr, $operation:expr, $($key:ident = $value:expr),+ $(,)?) => {
-        tracing::info!(
+        tracing::debug!(
             target: "vtr::boundary",
             vtr_kind = "boundary",
             system = $system,
@@ -132,7 +135,7 @@ macro_rules! boundary {
 #[macro_export]
 macro_rules! effect {
     ($kind:expr, $operation:expr) => {
-        tracing::info!(
+        tracing::debug!(
             target: "vtr::effect",
             vtr_kind = "effect",
             effect_type = $kind,
@@ -141,7 +144,7 @@ macro_rules! effect {
         )
     };
     ($kind:expr, $operation:expr, $($key:ident = $value:expr),+ $(,)?) => {
-        tracing::info!(
+        tracing::debug!(
             target: "vtr::effect",
             vtr_kind = "effect",
             effect_type = $kind,
@@ -164,7 +167,7 @@ macro_rules! effect {
 #[macro_export]
 macro_rules! checkpoint {
     ($name:expr) => {
-        tracing::info!(
+        tracing::debug!(
             target: "vtr::checkpoint",
             vtr_kind = "checkpoint",
             name = $name,
@@ -172,7 +175,7 @@ macro_rules! checkpoint {
         )
     };
     ($name:expr, $($key:ident = $value:expr),+ $(,)?) => {
-        tracing::info!(
+        tracing::debug!(
             target: "vtr::checkpoint",
             vtr_kind = "checkpoint",
             name = $name,
@@ -232,7 +235,7 @@ macro_rules! trace_error {
 macro_rules! scope {
     ($name:expr, $body:block) => {{
         let _guard = $crate::trace::DepthGuard::new();
-        tracing::info!(
+        tracing::debug!(
             target: "vtr::scope",
             vtr_kind = "scope_enter",
             scope = $name,
@@ -241,7 +244,7 @@ macro_rules! scope {
         let __start = std::time::Instant::now();
         let __result = $body;
         let __elapsed = __start.elapsed();
-        tracing::info!(
+        tracing::debug!(
             target: "vtr::scope",
             vtr_kind = "scope_exit",
             scope = $name,

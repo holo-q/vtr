@@ -25,6 +25,11 @@ mod correlation;
 mod compacting;
 mod patterns;
 
+// Journald logging infrastructure (moved from spaceship-std)
+mod journald;
+mod journald_compacting;
+mod buffered;
+
 pub use kind::TraceKind;
 pub use depth::{current_depth, DepthGuard};
 pub use macros::{boundary, checkpoint, decision, effect, scope, state, trace_error};
@@ -36,6 +41,13 @@ pub use correlation::{
 };
 pub use compacting::CompactingStderrLayer;
 pub use patterns::{collapse_recursive, CollapsedOutput, SpanBlock, FieldDelta};
+
+// Journald layers for systemd logging
+pub use journald::JournaldLayer;
+pub use journald_compacting::CompactingJournaldLayer;
+
+// TUI buffering for log deferral
+pub use buffered::{BufferedLayer, LogBuffer, TuiLoggingGuard};
 
 use std::sync::{Arc, Mutex};
 use tracing_subscriber::prelude::*;

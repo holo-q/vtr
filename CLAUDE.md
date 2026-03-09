@@ -85,7 +85,18 @@ VTR Orchestration
 │   ├── VtrLayer: tracing-subscriber layer
 │   ├── VtrFormat: custom formatter with depth
 │   ├── RingBuffer: adaptive trace storage
-│   └── Semantic macros: state!, decision!, etc.
+│   ├── Semantic macros: state!, decision!, etc.
+│   ├── JournaldLayer: journald sink with level prefix
+│   ├── CompactingJournaldLayer: consolidates duplicates
+│   └── BufferedLayer: TUI log deferral
+│
+├── Logging (centralized logging infrastructure)
+│   ├── LoggingConfig: paths and component name
+│   ├── LoggingArgs: CLI --debug flag
+│   ├── init(): standard journald + stderr
+│   ├── init_compacting(): with duplicate consolidation
+│   ├── init_tui(): buffered for TUI apps
+│   └── SIGHUP hot-reload: level changes without restart
 │
 └── X11 Domain (feature-gated)
     ├── XSession: Xvfb/Xephyr orchestration
@@ -1551,14 +1562,69 @@ Report includes:
 
 ## Integration with Spaceship Ecosystem
 
-VTR is designed to integrate with the spaceship ecosystem:
+VTR provides the **core logging infrastructure** for the spaceship ecosystem. The `spaceship-std`
+crate provides thin wrappers with spaceship-specific paths.
 
-- **Logging**: All VTR events use `tracing` with `journald` sink
-- **Services**: VTR tests can manage systemd user services
-- **Spaceship CLI**: `spaceship test` runs VTR test suites
-- **Claude Integration**: Meta-review prompts invoke `codex exec`
+```
+┌────────────────────────────────────────────────────────────────┐
+│  VTR (this crate)                                              │
+│  Core logging: LoggingConfig, JournaldLayer,                   │
+│  CompactingJournaldLayer, BufferedLayer, SIGHUP reload         │
+└────────────────────────────────────────────────────────────────┘
+                               │
+                               │ depends on
+                               ▼
+┌────────────────────────────────────────────────────────────────┐
+│  spaceship-std                                                 │
+│  Thin wrappers: init_logging!, init_logging_tui!               │
+│  Hardcoded paths: ~/Workspace/logging.toml                     │
+└────────────────────────────────────────────────────────────────┘
+```
 
-### Logging Standard
+### Logging Module
+
+VTR's `logging` module provides generic logging initialization:
+
+```rust
+use vtr::logging::{LoggingConfig, LoggingArgs, init};
+use std::path::PathBuf;
+
+// Generic logging with custom paths
+let config = LoggingConfig {
+    component: "myapp",
+    config_path: PathBuf::from("/custom/path/logging.toml"),
+    level_cache_path: Some(PathBuf::from("/run/user/1000/myapp.level")),
+};
+
+vtr::init_logging!(config, &args);
+```
+
+**For spaceship applications**, use `spaceship_std::init_logging!` which provides
+spaceship-specific paths automatically.
+
+### Journald Layers
+
+VTR provides two journald layers:
+
+- **JournaldLayer**: Standard journald sink with level prefix in MESSAGE
+- **CompactingJournaldLayer**: Consolidates duplicate entries with `×N` suffix
+
+Both layers:
+- Include VTR fields (VTR_DEPTH, VTR_SPAN_ID, VTR_STRUCTURAL_HASH, VTR_SEQ)
+- Filter VTR internal fields from message output
+- Support SYSLOG_IDENTIFIER for filtering
+
+### TUI Buffering
+
+For TUI applications, `BufferedLayer` defers log output until the TUI exits:
+
+```rust
+let _guard = vtr::logging::init_tui(config, "myapp", &args);
+// ... run TUI ...
+// Logs flush to stderr when _guard drops
+```
+
+### Logging Guidelines
 
 ```rust
 use tracing::{info, warn, error, debug, trace};
@@ -1579,7 +1645,6 @@ warn!(
 );
 ```
 
-Logging guidelines:
 - Use structured fields (not string interpolation)
 - Include test name, result, duration
 - Emit signals as structured fields

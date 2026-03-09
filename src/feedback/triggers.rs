@@ -1,4 +1,4 @@
-//! Trigger conditions for prompts
+//! Trigger conditions for feedback prompts
 //!
 //! Triggers define when specific prompts should be generated.
 //! They evaluate the verification context to detect conditions
@@ -9,7 +9,7 @@
 /// These represent significant events or thresholds that suggest
 /// the AI should step back and reconsider the approach.
 #[derive(Debug, Clone)]
-pub enum MetaTrigger {
+pub enum Trigger {
     /// Number of files changed exceeds threshold
     ///
     /// Large-scale changes require architectural review to ensure
@@ -68,7 +68,7 @@ pub enum MetaTrigger {
     ComplexityIncreased { delta: f64 },
 }
 
-impl MetaTrigger {
+impl Trigger {
     /// Check if trigger condition is met
     ///
     /// Evaluates the trigger against the current context to determine

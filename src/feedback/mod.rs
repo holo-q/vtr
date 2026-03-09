@@ -26,8 +26,8 @@
 
 mod triggers;
 mod templates;
-mod meta;
+mod prompter;
 
-pub use triggers::{MetaTrigger, TriggerContext};
+pub use triggers::{Trigger, TriggerContext};
 pub use templates::{PromptTemplate, render_template};
-pub use meta::MetaReviewPrompter;
+pub use prompter::MetaReviewPrompter;

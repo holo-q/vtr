@@ -4,7 +4,7 @@
 //! that warrant pausing implementation to review architecture and approach.
 //! This prevents "code debt" accumulation from unchecked iteration.
 
-use super::triggers::{MetaTrigger, TriggerContext};
+use super::triggers::{Trigger, TriggerContext};
 use super::templates::{PromptTemplate, builtin};
 use std::collections::HashMap;
 
@@ -42,6 +42,8 @@ pub struct ScalarSignal {
     pub name: String,
     pub value: f64,
 }
+
+// TODO merge Prompter down into MetaReviewPrompter, it's a redundant abstraction
 
 /// Trait for generating prompts based on verification results
 ///
@@ -81,7 +83,7 @@ pub trait Prompter {
 /// ```
 pub struct MetaReviewPrompter {
     /// Triggers that activate this prompter
-    pub triggers: Vec<MetaTrigger>,
+    pub triggers: Vec<Trigger>,
     /// Template for the generated prompt
     pub template: PromptTemplate,
 }
@@ -96,16 +98,16 @@ impl MetaReviewPrompter {
     pub fn new() -> Self {
         Self {
             triggers: vec![
-                MetaTrigger::FilesChanged(5),
-                MetaTrigger::NewModuleCreated,
-                MetaTrigger::TestCountDoubled,
+	            Trigger::FilesChanged(5),
+	            Trigger::NewModuleCreated,
+	            Trigger::TestCountDoubled,
             ],
             template: PromptTemplate::new(builtin::META_REVIEW),
         }
     }
 
     /// Add a trigger condition
-    pub fn with_trigger(mut self, trigger: MetaTrigger) -> Self {
+    pub fn with_trigger(mut self, trigger: Trigger) -> Self {
         self.triggers.push(trigger);
         self
     }
@@ -277,7 +279,7 @@ mod tests {
     #[test]
     fn test_trigger_on_plateau() {
         let prompter = MetaReviewPrompter::new()
-            .with_trigger(MetaTrigger::RewardPlateau { attempts: 3 });
+            .with_trigger(Trigger::RewardPlateau { attempts: 3 });
 
         let ctx = PromptContext {
             result: VerifyResult { passed: false, scalars: vec![] },

@@ -37,7 +37,7 @@ pub mod core;
 pub mod signals;
 
 // Prompt system - contextual guidance generation
-pub mod prompts;
+pub mod feedback;
 
 // Recurrence patterns - "never done" philosophy
 pub mod recurrence;
@@ -48,6 +48,10 @@ pub mod output;
 
 // Tracing - first-class execution traces with depth and semantic markers
 pub mod trace;
+
+// Logging - centralized logging infrastructure with SIGHUP hot-reload
+// Provides generic init functions that take paths as arguments
+pub mod logging;
 
 // Test harness - #[vtr::test] support
 pub mod harness;
@@ -113,7 +117,7 @@ pub use collector::{TestResult, TestCollector, TestResults};
 pub use output::{print_results, format_result, print_reward_summary};
 
 // Re-exports for ergonomic API - prompts
-pub use prompts::{MetaTrigger, TriggerContext, PromptTemplate, MetaReviewPrompter};
+pub use feedback::{Trigger, TriggerContext, PromptTemplate, MetaReviewPrompter};
 
 // Re-exports for ergonomic API - recurrence
 pub use recurrence::{NeverDone, Action, ActionKind, CoverageAnalyzer, AdversarialGenerator};
@@ -129,6 +133,12 @@ pub use trace::{
 
 // Re-exports for ergonomic API - harness
 pub use harness::{VtrTestCase, VtrTestResult, VtrContext, VtrReport, emit_signal, run_test};
+
+// Re-exports for ergonomic API - logging
+pub use logging::{LoggingArgs, LoggingConfig};
+
+// Re-exports for ergonomic API - journald layers (from trace module)
+pub use trace::{JournaldLayer, CompactingJournaldLayer, BufferedLayer, LogBuffer, TuiLoggingGuard};
 
 // X11 re-exports when feature enabled
 #[cfg(feature = "x11")]

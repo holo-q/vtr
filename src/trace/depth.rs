@@ -31,7 +31,7 @@ thread_local! {
 /// assert_eq!(current_depth(), 0); // Back to top-level
 /// ```
 pub fn current_depth() -> u32 {
-    DEPTH.with(|d| d.get())
+	DEPTH.get()
 }
 
 /// Increment the trace depth (internal use)

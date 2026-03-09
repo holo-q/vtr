@@ -35,7 +35,7 @@ impl PromptTemplate {
 ///
 /// ```
 /// use std::collections::HashMap;
-/// use vtr::prompts::render_template;
+/// use vtr::feedback::render_template;
 ///
 /// let mut vars = HashMap::new();
 /// vars.insert("name".to_string(), "Alice".to_string());

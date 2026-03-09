@@ -41,6 +41,22 @@ libtest-mimic = "0.7"
 atty = "0.2"  # TTY detection for colored output
 vtr-macros = { path = "./vtr-macros" }
 
+# Journald logging support - systemd journal integration
+# Always included (fails gracefully if journald socket missing)
+libsystemd = "0.7"
+
+# Signal handling - SIGHUP hot-reload for log level changes
+signal-hook = "0.3"
+
+# TOML parsing - for logging configuration files
+toml = "0.8"
+
+# Directory utilities - XDG paths for runtime directories
+dirs = "5"
+
+# CLI argument parsing - for LoggingArgs
+clap = { version = "4", features = ["derive"] }
+
 # X11 support (optional)
 x11rb = { version = "0.13", features = ["xtest"], optional = true }
 libc = { version = "0.2", optional = true }

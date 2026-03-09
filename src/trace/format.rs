@@ -240,6 +240,40 @@ where
     }
 }
 
+/// Maximum length for string/debug values before truncation with ellipsis.
+/// Long values are shown as: `first_N_chars [..] last_M_chars`
+const MAX_VALUE_LENGTH: usize = 60;
+const ELLIPSIS_HEAD: usize = 35;
+const ELLIPSIS_TAIL: usize = 20;
+
+/// Truncate a string if too long, adding ellipsis in the middle.
+/// Returns the original string if short enough.
+fn truncate_value(s: &str) -> std::borrow::Cow<'_, str> {
+    if s.len() <= MAX_VALUE_LENGTH {
+        return std::borrow::Cow::Borrowed(s);
+    }
+
+    // Find safe UTF-8 boundaries
+    let head_end = s.char_indices()
+        .take_while(|(i, _)| *i < ELLIPSIS_HEAD)
+        .last()
+        .map(|(i, c)| i + c.len_utf8())
+        .unwrap_or(ELLIPSIS_HEAD.min(s.len()));
+
+    let tail_start = s.len().saturating_sub(ELLIPSIS_TAIL);
+    let tail_start = s[tail_start..]
+        .char_indices()
+        .next()
+        .map(|(i, _)| tail_start + i)
+        .unwrap_or(tail_start);
+
+    std::borrow::Cow::Owned(format!(
+        "{} [..] {}",
+        &s[..head_end],
+        &s[tail_start..]
+    ))
+}
+
 /// VTR internal fields to filter from output.
 /// These are emitted by semantic macros (boundary!, state!, effect!, etc.)
 /// but duplicate information already present in the message itself.
@@ -322,14 +356,18 @@ impl<'a, 'w> tracing::field::Visit for SyntaxHighlightVisitor<'a, 'w> {
     fn record_str(&mut self, field: &tracing::field::Field, value: &str) {
         let name = field.name();
         let _ = self.write_field(name, |w, color| {
-            // "message" field is the main log message - render without quotes
+            // "message" field is the main log message - render without quotes, no truncation
             if name == "message" {
                 write!(w, "{}", value)
-            } else if color {
-                // String values in green with quotes
-                write!(w, "{}", Color::Green.paint(format!("\"{}\"", value)))
             } else {
-                write!(w, "\"{}\"", value)
+                // Truncate long string values
+                let truncated = truncate_value(value);
+                if color {
+                    // String values in green with quotes
+                    write!(w, "{}", Color::Green.paint(format!("\"{}\"", truncated)))
+                } else {
+                    write!(w, "\"{}\"", truncated)
+                }
             }
         });
     }
@@ -337,19 +375,21 @@ impl<'a, 'w> tracing::field::Visit for SyntaxHighlightVisitor<'a, 'w> {
     fn record_debug(&mut self, field: &tracing::field::Field, value: &dyn fmt::Debug) {
         let _ = self.write_field(field.name(), |w, color| {
             let formatted = format!("{:?}", value);
+            // Truncate long debug values
+            let truncated = truncate_value(&formatted);
             if color {
                 // Detect if it looks like a path (contains '/' and no spaces)
-                if formatted.contains('/') && !formatted.contains(' ') {
-                    write!(w, "{}", Color::Magenta.paint(&formatted))
-                } else if formatted.starts_with('"') {
+                if truncated.contains('/') && !truncated.contains(' ') {
+                    write!(w, "{}", Color::Magenta.paint(truncated.as_ref()))
+                } else if truncated.starts_with('"') {
                     // String - green
-                    write!(w, "{}", Color::Green.paint(&formatted))
+                    write!(w, "{}", Color::Green.paint(truncated.as_ref()))
                 } else {
                     // Other debug values - default
-                    write!(w, "{}", formatted)
+                    write!(w, "{}", truncated)
                 }
             } else {
-                write!(w, "{}", formatted)
+                write!(w, "{}", truncated)
             }
         });
     }
