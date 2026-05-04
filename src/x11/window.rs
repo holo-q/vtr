@@ -165,11 +165,7 @@ impl<'a> TestWindowBuilder<'a> {
         )?;
 
         // Set WM_CLASS
-        let wm_class_atom = self
-            .conn
-            .intern_atom(false, b"WM_CLASS")?
-            .reply()?
-            .atom;
+        let wm_class_atom = self.conn.intern_atom(false, b"WM_CLASS")?.reply()?.atom;
         self.conn.change_property(
             PropMode::REPLACE,
             window,
@@ -193,16 +189,8 @@ impl<'a> TestWindowBuilder<'a> {
         )?;
 
         // Set _NET_WM_NAME (UTF-8)
-        let net_wm_name_atom = self
-            .conn
-            .intern_atom(false, b"_NET_WM_NAME")?
-            .reply()?
-            .atom;
-        let utf8_atom = self
-            .conn
-            .intern_atom(false, b"UTF8_STRING")?
-            .reply()?
-            .atom;
+        let net_wm_name_atom = self.conn.intern_atom(false, b"_NET_WM_NAME")?.reply()?.atom;
+        let utf8_atom = self.conn.intern_atom(false, b"UTF8_STRING")?.reply()?.atom;
         self.conn.change_property(
             PropMode::REPLACE,
             window,
@@ -214,11 +202,7 @@ impl<'a> TestWindowBuilder<'a> {
         )?;
 
         // Set WM_PROTOCOLS (for WM_DELETE_WINDOW)
-        let wm_protocols = self
-            .conn
-            .intern_atom(false, b"WM_PROTOCOLS")?
-            .reply()?
-            .atom;
+        let wm_protocols = self.conn.intern_atom(false, b"WM_PROTOCOLS")?.reply()?.atom;
         let wm_delete_window = self
             .conn
             .intern_atom(false, b"WM_DELETE_WINDOW")?
@@ -364,10 +348,7 @@ pub fn create_dock_window(
         DockPosition::Right => [0, thickness as u32, 0, 0],
     };
 
-    let wm_strut = conn
-        .intern_atom(false, b"_NET_WM_STRUT")?
-        .reply()?
-        .atom;
+    let wm_strut = conn.intern_atom(false, b"_NET_WM_STRUT")?.reply()?.atom;
     conn.change_property(
         PropMode::REPLACE,
         window,
@@ -380,10 +361,62 @@ pub fn create_dock_window(
 
     // Set _NET_WM_STRUT_PARTIAL (12 values)
     let strut_partial: [u32; 12] = match position {
-        DockPosition::Top => [0, 0, thickness as u32, 0, 0, 0, 0, 0, 0, screen_width as u32 - 1, 0, 0],
-        DockPosition::Bottom => [0, 0, 0, thickness as u32, 0, 0, 0, 0, 0, 0, 0, screen_width as u32 - 1],
-        DockPosition::Left => [thickness as u32, 0, 0, 0, 0, screen_height as u32 - 1, 0, 0, 0, 0, 0, 0],
-        DockPosition::Right => [0, thickness as u32, 0, 0, 0, 0, 0, screen_height as u32 - 1, 0, 0, 0, 0],
+        DockPosition::Top => [
+            0,
+            0,
+            thickness as u32,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            screen_width as u32 - 1,
+            0,
+            0,
+        ],
+        DockPosition::Bottom => [
+            0,
+            0,
+            0,
+            thickness as u32,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            screen_width as u32 - 1,
+        ],
+        DockPosition::Left => [
+            thickness as u32,
+            0,
+            0,
+            0,
+            0,
+            screen_height as u32 - 1,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+        ],
+        DockPosition::Right => [
+            0,
+            thickness as u32,
+            0,
+            0,
+            0,
+            0,
+            0,
+            screen_height as u32 - 1,
+            0,
+            0,
+            0,
+            0,
+        ],
     };
 
     let wm_strut_partial = conn

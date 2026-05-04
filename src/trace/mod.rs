@@ -15,32 +15,32 @@
 //! - Visual markers that telegraph program flow
 //! - Integration with tracing ecosystem via custom Layer
 
-mod kind;
-mod depth;
-mod macros;
-mod format;
-mod layer;
 mod buffer;
-mod correlation;
 mod compacting;
+mod correlation;
+mod depth;
+mod format;
+mod kind;
+mod layer;
+mod macros;
 mod patterns;
 
 // Journald logging infrastructure (moved from spaceship-std)
+mod buffered;
 mod journald;
 mod journald_compacting;
-mod buffered;
 
-pub use kind::TraceKind;
-pub use depth::{current_depth, DepthGuard};
-pub use macros::{boundary, checkpoint, decision, effect, scope, state, trace_error};
-pub use format::VtrFormat;
-pub use layer::{VtrLayer, TraceSnapshot};
 pub use buffer::RingBuffer;
-pub use correlation::{
-    with_trace_id, generate_trace_id, current_trace_id, extract_trace_id, CorrelationId,
-};
 pub use compacting::CompactingStderrLayer;
-pub use patterns::{collapse_recursive, CollapsedOutput, SpanBlock, FieldDelta};
+pub use correlation::{
+    current_trace_id, extract_trace_id, generate_trace_id, with_trace_id, CorrelationId,
+};
+pub use depth::{current_depth, DepthGuard};
+pub use format::VtrFormat;
+pub use kind::TraceKind;
+pub use layer::{TraceSnapshot, VtrLayer};
+pub use macros::{boundary, checkpoint, decision, effect, scope, state, trace_error};
+pub use patterns::{collapse_recursive, CollapsedOutput, FieldDelta, SpanBlock};
 
 // Journald layers for systemd logging
 pub use journald::JournaldLayer;
@@ -50,8 +50,8 @@ pub use journald_compacting::CompactingJournaldLayer;
 pub use buffered::{BufferedLayer, LogBuffer, TuiLoggingGuard};
 
 use std::sync::{Arc, Mutex};
-use tracing_subscriber::prelude::*;
 use tracing_subscriber::fmt;
+use tracing_subscriber::prelude::*;
 use tracing_subscriber::EnvFilter;
 
 /// Initialize VTR tracing with default configuration
@@ -127,8 +127,7 @@ pub fn init_with_capacity(capacity: usize) -> Arc<Mutex<RingBuffer<TraceSnapshot
         .with_writer(std::io::stderr)
         .event_format(VtrFormat::new());
 
-    let filter = EnvFilter::try_from_default_env()
-        .unwrap_or_else(|_| EnvFilter::new("info"));
+    let filter = EnvFilter::try_from_default_env().unwrap_or_else(|_| EnvFilter::new("info"));
 
     tracing_subscriber::registry()
         .with(filter)

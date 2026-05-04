@@ -42,7 +42,11 @@ pub struct MutationHint {
 
 impl MutationHint {
     /// Create a new mutation hint
-    pub fn new(strategy: MutationStrategy, location: impl Into<String>, description: impl Into<String>) -> Self {
+    pub fn new(
+        strategy: MutationStrategy,
+        location: impl Into<String>,
+        description: impl Into<String>,
+    ) -> Self {
         Self {
             strategy,
             location: location.into(),
@@ -204,7 +208,9 @@ impl MutationStrategy {
             ));
         }
 
-        if code_snippet.contains("if ") && (code_snippet.contains(".len()") || code_snippet.contains(".is_empty()")) {
+        if code_snippet.contains("if ")
+            && (code_snippet.contains(".len()") || code_snippet.contains(".is_empty()"))
+        {
             hints.push(MutationHint::new(
                 Self::BoundsRemoval,
                 "length validation",

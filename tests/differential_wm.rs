@@ -8,9 +8,8 @@
 #![cfg(feature = "x11")]
 
 use vtr::x11::{
-    run_differential, run_sequence_differential,
-    SequenceBuilder, Tolerance, ComparisonResult,
-    XSession, WmSession, WmStateSnapshot,
+    run_differential, run_sequence_differential, ComparisonResult, SequenceBuilder, Tolerance,
+    WmSession, WmStateSnapshot, XSession,
 };
 use vtr::{TestCollector, TestResult};
 
@@ -89,12 +88,12 @@ fn test_basic_window_creation() {
     // xfwm4 centers windows, howm cascades from top-left
     // We're primarily checking that windows exist and are managed
     let tolerance = Tolerance::behavioral()
-        .position(500)  // Allow large position differences (different placement strategies)
+        .position(500) // Allow large position differences (different placement strategies)
         .ignore_desktop()
         .ignore_state("_NET_WM_STATE_FOCUSED");
 
-    let results = run_sequence_differential(&sequence, &tolerance)
-        .expect("Failed to run differential test");
+    let results =
+        run_sequence_differential(&sequence, &tolerance).expect("Failed to run differential test");
 
     let mut collector = TestCollector::new("Basic Window Creation");
     let mut all_passed = true;
@@ -103,7 +102,10 @@ fn test_basic_window_creation() {
         if result.equivalent {
             collector = collector.add(TestResult::pass(
                 format!("checkpoint_{}", i),
-                format!("{}/{} windows matched", result.windows_matched, result.windows_compared),
+                format!(
+                    "{}/{} windows matched",
+                    result.windows_matched, result.windows_compared
+                ),
             ));
         } else {
             collector = collector.add(TestResult::fail(
@@ -133,7 +135,7 @@ fn test_window_maximize() {
 
     let sequence = SequenceBuilder::new("maximize")
         .create_window("test", 640, 480)
-        .wait_ms(300)  // Allow more time for WM setup
+        .wait_ms(300) // Allow more time for WM setup
         .checkpoint("initial")
         .maximize("test")
         .wait_ms(300)
@@ -157,8 +159,10 @@ fn test_window_maximize() {
     // Print results regardless of pass/fail for visibility
     for (i, result) in results.iter().enumerate() {
         if result.equivalent {
-            println!("Checkpoint {}: MATCH ({}/{} windows)",
-                i, result.windows_matched, result.windows_compared);
+            println!(
+                "Checkpoint {}: MATCH ({}/{} windows)",
+                i, result.windows_matched, result.windows_compared
+            );
         } else {
             println!("Checkpoint {}: DIFFER\n{}", i, result.report());
         }
@@ -197,10 +201,13 @@ fn test_window_fullscreen() {
     };
 
     for (i, result) in results.iter().enumerate() {
-        println!("Checkpoint {}: {} ({}/{} windows)",
+        println!(
+            "Checkpoint {}: {} ({}/{} windows)",
             i,
             if result.equivalent { "MATCH" } else { "DIFFER" },
-            result.windows_matched, result.windows_compared);
+            result.windows_matched,
+            result.windows_compared
+        );
         if !result.equivalent {
             println!("{}", result.report());
         }
@@ -242,8 +249,10 @@ fn test_multiple_windows() {
     };
 
     for result in &results {
-        println!("Windows compared: {}, matched: {}",
-            result.windows_compared, result.windows_matched);
+        println!(
+            "Windows compared: {}, matched: {}",
+            result.windows_compared, result.windows_matched
+        );
         if !result.equivalent {
             println!("{}", result.report());
         }
@@ -277,8 +286,10 @@ fn test_custom_differential() {
         }
     };
 
-    println!("Empty state comparison: {}",
-        if result.equivalent { "MATCH" } else { "DIFFER" });
+    println!(
+        "Empty state comparison: {}",
+        if result.equivalent { "MATCH" } else { "DIFFER" }
+    );
     if !result.equivalent {
         println!("{}", result.report());
     }
@@ -299,7 +310,7 @@ fn test_sequence_builder_unit() {
         .build();
 
     assert_eq!(sequence.name, "test");
-    assert_eq!(sequence.events.len(), 8);  // 8 events: create, wait, maximize, checkpoint, fullscreen, checkpoint, close, checkpoint
+    assert_eq!(sequence.events.len(), 8); // 8 events: create, wait, maximize, checkpoint, fullscreen, checkpoint, close, checkpoint
 }
 
 /// Test Tolerance configurations (doesn't require WMs)
@@ -364,7 +375,7 @@ fn test_window_activation() {
         .build();
 
     let tolerance = Tolerance::behavioral()
-        .position(500)  // Different placement algorithms
+        .position(500) // Different placement algorithms
         .ignore_stacking()
         .ignore_desktop();
 
@@ -377,13 +388,21 @@ fn test_window_activation() {
     };
 
     println!("\n=== Window Activation Test ===");
-    let checkpoints = ["both_created", "win1_active", "win2_active", "win1_active_again"];
+    let checkpoints = [
+        "both_created",
+        "win1_active",
+        "win2_active",
+        "win1_active_again",
+    ];
     for (i, result) in results.iter().enumerate() {
         let name = checkpoints.get(i).unwrap_or(&"unknown");
-        println!("{}: {} ({}/{} windows)",
+        println!(
+            "{}: {} ({}/{} windows)",
             name,
             if result.equivalent { "MATCH" } else { "DIFFER" },
-            result.windows_matched, result.windows_compared);
+            result.windows_matched,
+            result.windows_compared
+        );
         if !result.equivalent {
             println!("{}", result.report());
         }
@@ -437,10 +456,13 @@ fn test_cycle_windows() {
 
     println!("\n=== Window Cycling Test ===");
     for (i, result) in results.iter().enumerate() {
-        println!("Checkpoint {}: {} ({}/{} windows)",
+        println!(
+            "Checkpoint {}: {} ({}/{} windows)",
             i,
             if result.equivalent { "MATCH" } else { "DIFFER" },
-            result.windows_matched, result.windows_compared);
+            result.windows_matched,
+            result.windows_compared
+        );
         if !result.equivalent {
             println!("{}", result.report());
         }
@@ -493,10 +515,13 @@ fn test_close_focus_restore() {
     let checkpoints = ["all_created", "after_close_win3", "after_close_win2"];
     for (i, result) in results.iter().enumerate() {
         let name = checkpoints.get(i).unwrap_or(&"unknown");
-        println!("{}: {} ({}/{} windows)",
+        println!(
+            "{}: {} ({}/{} windows)",
             name,
             if result.equivalent { "MATCH" } else { "DIFFER" },
-            result.windows_matched, result.windows_compared);
+            result.windows_matched,
+            result.windows_compared
+        );
         if !result.equivalent {
             println!("{}", result.report());
         }
@@ -535,8 +560,8 @@ fn test_tile_left_right() {
     // Tighter size tolerance for tiling - windows should be same size
     // Position tolerance still generous due to frame differences
     let tolerance = Tolerance::behavioral()
-        .position(50)  // Tiling positions should be more consistent
-        .size(20)      // Tiled windows should have similar sizes
+        .position(50) // Tiling positions should be more consistent
+        .size(20) // Tiled windows should have similar sizes
         .ignore_stacking()
         .ignore_desktop()
         .ignore_state("_NET_WM_STATE_FOCUSED");
@@ -550,13 +575,21 @@ fn test_tile_left_right() {
     };
 
     println!("\n=== Tile Left/Right Test ===");
-    let checkpoints = ["both_created", "win1_tiled_left", "both_tiled", "tiles_swapped"];
+    let checkpoints = [
+        "both_created",
+        "win1_tiled_left",
+        "both_tiled",
+        "tiles_swapped",
+    ];
     for (i, result) in results.iter().enumerate() {
         let name = checkpoints.get(i).unwrap_or(&"unknown");
-        println!("{}: {} ({}/{} windows)",
+        println!(
+            "{}: {} ({}/{} windows)",
             name,
             if result.equivalent { "MATCH" } else { "DIFFER" },
-            result.windows_matched, result.windows_compared);
+            result.windows_matched,
+            result.windows_compared
+        );
         if !result.equivalent {
             println!("{}", result.report());
         }
@@ -623,14 +656,23 @@ fn test_tile_all_positions() {
 
     println!("\n=== All Tile Positions Test ===");
     let positions = [
-        "created", "tile_left", "tile_right", "tile_up", "tile_down",
-        "tile_up_left", "tile_up_right", "tile_down_left", "tile_down_right"
+        "created",
+        "tile_left",
+        "tile_right",
+        "tile_up",
+        "tile_down",
+        "tile_up_left",
+        "tile_up_right",
+        "tile_down_left",
+        "tile_down_right",
     ];
     for (i, result) in results.iter().enumerate() {
         let name = positions.get(i).unwrap_or(&"unknown");
-        println!("{}: {}",
+        println!(
+            "{}: {}",
             name,
-            if result.equivalent { "MATCH" } else { "DIFFER" });
+            if result.equivalent { "MATCH" } else { "DIFFER" }
+        );
     }
 }
 
@@ -654,9 +696,7 @@ fn test_workspace_switch() {
         .checkpoint("back_to_desktop_0")
         .build();
 
-    let tolerance = Tolerance::behavioral()
-        .position(500)
-        .ignore_stacking();
+    let tolerance = Tolerance::behavioral().position(500).ignore_stacking();
 
     let results = match run_sequence_differential(&sequence, &tolerance) {
         Ok(r) => r,
@@ -668,10 +708,13 @@ fn test_workspace_switch() {
 
     println!("\n=== Workspace Switch Test ===");
     for (i, result) in results.iter().enumerate() {
-        println!("Checkpoint {}: {} ({}/{} windows)",
+        println!(
+            "Checkpoint {}: {} ({}/{} windows)",
             i,
             if result.equivalent { "MATCH" } else { "DIFFER" },
-            result.windows_matched, result.windows_compared);
+            result.windows_matched,
+            result.windows_compared
+        );
     }
 }
 
@@ -696,9 +739,7 @@ fn test_move_to_workspace() {
         .checkpoint("switched_to_1")
         .build();
 
-    let tolerance = Tolerance::behavioral()
-        .position(500)
-        .ignore_stacking();
+    let tolerance = Tolerance::behavioral().position(500).ignore_stacking();
 
     let results = match run_sequence_differential(&sequence, &tolerance) {
         Ok(r) => r,
@@ -710,10 +751,13 @@ fn test_move_to_workspace() {
 
     println!("\n=== Move to Workspace Test ===");
     for (i, result) in results.iter().enumerate() {
-        println!("Checkpoint {}: {} ({}/{} windows)",
+        println!(
+            "Checkpoint {}: {} ({}/{} windows)",
             i,
             if result.equivalent { "MATCH" } else { "DIFFER" },
-            result.windows_matched, result.windows_compared);
+            result.windows_matched,
+            result.windows_compared
+        );
     }
 }
 
@@ -733,18 +777,16 @@ fn test_sticky_window() {
         .checkpoint("sticky_on_0")
         .switch_workspace(1)
         .wait_ms(200)
-        .checkpoint("sticky_on_1")  // Window should still be visible
+        .checkpoint("sticky_on_1") // Window should still be visible
         .switch_workspace(2)
         .wait_ms(200)
-        .checkpoint("sticky_on_2")  // Window should still be visible
+        .checkpoint("sticky_on_2") // Window should still be visible
         .unstick("win")
         .wait_ms(200)
         .checkpoint("unstuck")
         .build();
 
-    let tolerance = Tolerance::behavioral()
-        .position(500)
-        .ignore_stacking();
+    let tolerance = Tolerance::behavioral().position(500).ignore_stacking();
 
     let results = match run_sequence_differential(&sequence, &tolerance) {
         Ok(r) => r,
@@ -756,10 +798,13 @@ fn test_sticky_window() {
 
     println!("\n=== Sticky Window Test ===");
     for (i, result) in results.iter().enumerate() {
-        println!("Checkpoint {}: {} ({}/{} windows)",
+        println!(
+            "Checkpoint {}: {} ({}/{} windows)",
             i,
             if result.equivalent { "MATCH" } else { "DIFFER" },
-            result.windows_matched, result.windows_compared);
+            result.windows_matched,
+            result.windows_compared
+        );
     }
 }
 
@@ -777,10 +822,10 @@ fn test_minimize_restore() {
         .checkpoint("visible")
         .minimize("win")
         .wait_ms(200)
-        .checkpoint("minimized")  // Window should have _NET_WM_STATE_HIDDEN
+        .checkpoint("minimized") // Window should have _NET_WM_STATE_HIDDEN
         .restore("win")
         .wait_ms(200)
-        .checkpoint("restored")  // Window should be visible again
+        .checkpoint("restored") // Window should be visible again
         .build();
 
     let tolerance = Tolerance::behavioral()
@@ -798,10 +843,13 @@ fn test_minimize_restore() {
 
     println!("\n=== Minimize/Restore Test ===");
     for (i, result) in results.iter().enumerate() {
-        println!("Checkpoint {}: {} ({}/{} windows)",
+        println!(
+            "Checkpoint {}: {} ({}/{} windows)",
             i,
             if result.equivalent { "MATCH" } else { "DIFFER" },
-            result.windows_matched, result.windows_compared);
+            result.windows_matched,
+            result.windows_compared
+        );
     }
 }
 
@@ -819,7 +867,7 @@ fn test_shade_toggle() {
         .checkpoint("unshaded")
         .shade("win")
         .wait_ms(200)
-        .checkpoint("shaded")  // Window should be collapsed
+        .checkpoint("shaded") // Window should be collapsed
         .unshade("win")
         .wait_ms(200)
         .checkpoint("unshaded_again")
@@ -840,10 +888,13 @@ fn test_shade_toggle() {
 
     println!("\n=== Shade Toggle Test ===");
     for (i, result) in results.iter().enumerate() {
-        println!("Checkpoint {}: {} ({}/{} windows)",
+        println!(
+            "Checkpoint {}: {} ({}/{} windows)",
             i,
             if result.equivalent { "MATCH" } else { "DIFFER" },
-            result.windows_matched, result.windows_compared);
+            result.windows_matched,
+            result.windows_compared
+        );
     }
 }
 
@@ -866,7 +917,7 @@ fn test_rapid_maximize_toggle() {
         // Toggle maximize rapidly 5 times
         .maximize("win")
         .wait_ms(50)
-        .maximize("win")  // Unmaximize (toggle)
+        .maximize("win") // Unmaximize (toggle)
         .wait_ms(50)
         .maximize("win")
         .wait_ms(50)
@@ -892,10 +943,13 @@ fn test_rapid_maximize_toggle() {
 
     println!("\n=== Rapid Maximize Toggle Test ===");
     for (i, result) in results.iter().enumerate() {
-        println!("Checkpoint {}: {} ({}/{} windows)",
+        println!(
+            "Checkpoint {}: {} ({}/{} windows)",
             i,
             if result.equivalent { "MATCH" } else { "DIFFER" },
-            result.windows_matched, result.windows_compared);
+            result.windows_matched,
+            result.windows_compared
+        );
     }
 }
 
@@ -914,14 +968,12 @@ fn test_fullscreen_vs_maximize() {
         .fullscreen("win")
         .wait_ms(200)
         .checkpoint("fullscreen")
-        .maximize("win")  // What happens when maximizing a fullscreen window?
+        .maximize("win") // What happens when maximizing a fullscreen window?
         .wait_ms(200)
         .checkpoint("fullscreen_then_maximize")
         .build();
 
-    let tolerance = Tolerance::behavioral()
-        .ignore_stacking()
-        .ignore_desktop();
+    let tolerance = Tolerance::behavioral().ignore_stacking().ignore_desktop();
 
     let results = match run_sequence_differential(&sequence, &tolerance) {
         Ok(r) => r,
@@ -933,10 +985,13 @@ fn test_fullscreen_vs_maximize() {
 
     println!("\n=== Fullscreen vs Maximize Test ===");
     for (i, result) in results.iter().enumerate() {
-        println!("Checkpoint {}: {} ({}/{} windows)",
+        println!(
+            "Checkpoint {}: {} ({}/{} windows)",
             i,
             if result.equivalent { "MATCH" } else { "DIFFER" },
-            result.windows_matched, result.windows_compared);
+            result.windows_matched,
+            result.windows_compared
+        );
     }
 }
 
@@ -965,9 +1020,7 @@ fn test_above_below_layers() {
         .checkpoint("both_normal_again")
         .build();
 
-    let tolerance = Tolerance::behavioral()
-        .position(500)
-        .ignore_desktop();
+    let tolerance = Tolerance::behavioral().position(500).ignore_desktop();
 
     let results = match run_sequence_differential(&sequence, &tolerance) {
         Ok(r) => r,
@@ -979,10 +1032,13 @@ fn test_above_below_layers() {
 
     println!("\n=== Above/Below Layers Test ===");
     for (i, result) in results.iter().enumerate() {
-        println!("Checkpoint {}: {} ({}/{} windows)",
+        println!(
+            "Checkpoint {}: {} ({}/{} windows)",
             i,
             if result.equivalent { "MATCH" } else { "DIFFER" },
-            result.windows_matched, result.windows_compared);
+            result.windows_matched,
+            result.windows_compared
+        );
     }
 }
 
@@ -1029,9 +1085,11 @@ fn test_multi_action_chain() {
     let stages = ["created", "tiled", "fullscreen", "shaded", "unshaded"];
     for (i, result) in results.iter().enumerate() {
         let name = stages.get(i).unwrap_or(&"unknown");
-        println!("{}: {}",
+        println!(
+            "{}: {}",
             name,
-            if result.equivalent { "MATCH" } else { "DIFFER" });
+            if result.equivalent { "MATCH" } else { "DIFFER" }
+        );
     }
 }
 
@@ -1063,14 +1121,14 @@ fn test_tiled_workspace_switch() {
         .checkpoint("tiled_on_ws0")
         .switch_workspace(1)
         .wait_ms(200)
-        .checkpoint("on_ws1")  // Both windows should not be visible
+        .checkpoint("on_ws1") // Both windows should not be visible
         .switch_workspace(0)
         .wait_ms(200)
-        .checkpoint("back_on_ws0")  // Both windows should still be tiled
+        .checkpoint("back_on_ws0") // Both windows should still be tiled
         .build();
 
     let tolerance = Tolerance::behavioral()
-        .position(50)  // Tiled positions should be preserved exactly
+        .position(50) // Tiled positions should be preserved exactly
         .size(20)
         .ignore_stacking()
         .ignore_state("_NET_WM_STATE_FOCUSED");
@@ -1087,10 +1145,13 @@ fn test_tiled_workspace_switch() {
     let stages = ["tiled_on_ws0", "on_ws1", "back_on_ws0"];
     for (i, result) in results.iter().enumerate() {
         let name = stages.get(i).unwrap_or(&"unknown");
-        println!("{}: {} ({}/{} windows)",
+        println!(
+            "{}: {} ({}/{} windows)",
             name,
             if result.equivalent { "MATCH" } else { "DIFFER" },
-            result.windows_matched, result.windows_compared);
+            result.windows_matched,
+            result.windows_compared
+        );
         if !result.equivalent {
             println!("{}", result.report());
         }
@@ -1120,7 +1181,7 @@ fn test_close_last_on_workspace() {
         .checkpoint("on_ws1_with_win2")
         .close("win2")
         .wait_ms(300)
-        .checkpoint("win2_closed")  // What happens after closing last window?
+        .checkpoint("win2_closed") // What happens after closing last window?
         .build();
 
     let tolerance = Tolerance::behavioral()
@@ -1138,10 +1199,13 @@ fn test_close_last_on_workspace() {
 
     println!("\n=== Close Last on Workspace Test ===");
     for (i, result) in results.iter().enumerate() {
-        println!("Checkpoint {}: {} ({}/{} windows)",
+        println!(
+            "Checkpoint {}: {} ({}/{} windows)",
             i,
             if result.equivalent { "MATCH" } else { "DIFFER" },
-            result.windows_matched, result.windows_compared);
+            result.windows_matched,
+            result.windows_compared
+        );
     }
 }
 
@@ -1188,12 +1252,19 @@ fn test_move_resize_operations() {
     };
 
     println!("\n=== Move/Resize Operations Test ===");
-    let stages = ["created", "moved_to_100_100", "resized_600x400", "moved_and_resized"];
+    let stages = [
+        "created",
+        "moved_to_100_100",
+        "resized_600x400",
+        "moved_and_resized",
+    ];
     for (i, result) in results.iter().enumerate() {
         let name = stages.get(i).unwrap_or(&"unknown");
-        println!("{}: {}",
+        println!(
+            "{}: {}",
             name,
-            if result.equivalent { "MATCH" } else { "DIFFER" });
+            if result.equivalent { "MATCH" } else { "DIFFER" }
+        );
         if !result.equivalent {
             println!("{}", result.report());
         }
@@ -1246,10 +1317,13 @@ fn test_cycle_reverse() {
 
     println!("\n=== Cycle Reverse Test ===");
     for (i, result) in results.iter().enumerate() {
-        println!("Checkpoint {}: {} ({}/{} windows)",
+        println!(
+            "Checkpoint {}: {} ({}/{} windows)",
             i,
             if result.equivalent { "MATCH" } else { "DIFFER" },
-            result.windows_matched, result.windows_compared);
+            result.windows_matched,
+            result.windows_compared
+        );
     }
 }
 
@@ -1282,9 +1356,7 @@ fn test_combined_states() {
         .checkpoint("unshaded_normal")
         .build();
 
-    let tolerance = Tolerance::behavioral()
-        .ignore_stacking()
-        .ignore_desktop();
+    let tolerance = Tolerance::behavioral().ignore_stacking().ignore_desktop();
 
     let results = match run_sequence_differential(&sequence, &tolerance) {
         Ok(r) => r,
@@ -1298,9 +1370,11 @@ fn test_combined_states() {
     let stages = ["created", "maximized_above", "try_shade", "unshaded_normal"];
     for (i, result) in results.iter().enumerate() {
         let name = stages.get(i).unwrap_or(&"unknown");
-        println!("{}: {}",
+        println!(
+            "{}: {}",
             name,
-            if result.equivalent { "MATCH" } else { "DIFFER" });
+            if result.equivalent { "MATCH" } else { "DIFFER" }
+        );
     }
 }
 
@@ -1355,12 +1429,20 @@ fn test_mixed_workspace_tiling() {
     };
 
     println!("\n=== Mixed Workspace Tiling Test ===");
-    let stages = ["both_tiled_ws0", "win2_on_ws1", "win2_tiled_up_ws1", "win3_tiled_down_ws1"];
+    let stages = [
+        "both_tiled_ws0",
+        "win2_on_ws1",
+        "win2_tiled_up_ws1",
+        "win3_tiled_down_ws1",
+    ];
     for (i, result) in results.iter().enumerate() {
         let name = stages.get(i).unwrap_or(&"unknown");
-        println!("{}: {} ({}/{} windows)",
+        println!(
+            "{}: {} ({}/{} windows)",
             name,
             if result.equivalent { "MATCH" } else { "DIFFER" },
-            result.windows_matched, result.windows_compared);
+            result.windows_matched,
+            result.windows_compared
+        );
     }
 }

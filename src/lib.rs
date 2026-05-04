@@ -101,61 +101,86 @@ pub use vtr_macros::stroboscope;
 pub mod x11;
 
 // Re-exports for ergonomic API - core types
-pub use core::{
-    VerifyResult,
-    TraceEvent,
-};
+pub use core::{TraceEvent, VerifyResult};
 
 // Re-exports for ergonomic API - signals
 pub use signals::{
-    Direction, RewardSignal, Dimension,
-    BinarySignal, ScalarSignal, VectorSignal, GradientSignal,
+    BinarySignal, Dimension, Direction, GradientSignal, RewardSignal, ScalarSignal, VectorSignal,
 };
 
 // Re-exports for ergonomic API - collector and output
-pub use collector::{TestResult, TestCollector, TestResults};
-pub use output::{print_results, format_result, print_reward_summary};
+pub use collector::{TestCollector, TestResult, TestResults};
+pub use output::{format_result, print_results, print_reward_summary};
 
 // Re-exports for ergonomic API - prompts
-pub use feedback::{Trigger, TriggerContext, PromptTemplate, MetaReviewPrompter};
+pub use feedback::{MetaReviewPrompter, PromptTemplate, Trigger, TriggerContext};
 
 // Re-exports for ergonomic API - recurrence
-pub use recurrence::{NeverDone, Action, ActionKind, CoverageAnalyzer, AdversarialGenerator};
+pub use recurrence::{Action, ActionKind, AdversarialGenerator, CoverageAnalyzer, NeverDone};
 
 // Re-exports for ergonomic API - tracing
-pub use trace::{TraceKind, current_depth, DepthGuard, VtrFormat, VtrLayer, RingBuffer, TraceSnapshot};
+pub use trace::{
+    current_depth, DepthGuard, RingBuffer, TraceKind, TraceSnapshot, VtrFormat, VtrLayer,
+};
 // Note: trace macros (state!, decision!, etc.) are #[macro_export] and already at crate root
 
 // Re-exports for ergonomic API - correlation (trace IDs for cross-boundary tracking)
 pub use trace::{
-    with_trace_id, generate_trace_id, current_trace_id, extract_trace_id, CorrelationId,
+    current_trace_id, extract_trace_id, generate_trace_id, with_trace_id, CorrelationId,
 };
 
 // Re-exports for ergonomic API - harness
-pub use harness::{VtrTestCase, VtrTestResult, VtrContext, VtrReport, emit_signal, run_test};
+pub use harness::{emit_signal, run_test, VtrContext, VtrReport, VtrTestCase, VtrTestResult};
 
 // Re-exports for ergonomic API - logging
 pub use logging::{LoggingArgs, LoggingConfig};
 
 // Re-exports for ergonomic API - journald layers (from trace module)
-pub use trace::{JournaldLayer, CompactingJournaldLayer, BufferedLayer, LogBuffer, TuiLoggingGuard};
+pub use trace::{
+    BufferedLayer, CompactingJournaldLayer, JournaldLayer, LogBuffer, TuiLoggingGuard,
+};
 
 // X11 re-exports when feature enabled
 #[cfg(feature = "x11")]
 pub use x11::{
-    Backend, XSession, XSessionBuilder,
-    Input, button,
-    Ewmh,
-    wait_for, wait_for_count, retry_until, Sync,
-    TestWindowBuilder, create_dock_window, DockPosition,
-    TestProcess, ProcessState, find_binary,
-    Sandbox, apply_env, restore_env,
-    Frame, FrameGeometry, ButtonLayout,
-    // Differential testing (WM session management)
-    WmKind, WmSession, WmSessionBuilder,
-    WmStateSnapshot, WindowState,
-    ComparisonResult, Deviation, DeviationKind, Tolerance,
+    apply_env,
+    button,
+    create_dock_window,
+    find_binary,
+    restore_env,
+    retry_until,
+    run_against_reference,
     // Differential testing (sequence replay)
-    run_differential, run_against_reference, run_sequence_differential,
-    DifferentialContext, SequenceBuilder, SequenceEvent, TestSequence,
+    run_differential,
+    run_sequence_differential,
+    wait_for,
+    wait_for_count,
+    Backend,
+    ButtonLayout,
+    ComparisonResult,
+    Deviation,
+    DeviationKind,
+    DifferentialContext,
+    DockPosition,
+    Ewmh,
+    Frame,
+    FrameGeometry,
+    Input,
+    ProcessState,
+    Sandbox,
+    SequenceBuilder,
+    SequenceEvent,
+    Sync,
+    TestProcess,
+    TestSequence,
+    TestWindowBuilder,
+    Tolerance,
+    WindowState,
+    // Differential testing (WM session management)
+    WmKind,
+    WmSession,
+    WmSessionBuilder,
+    WmStateSnapshot,
+    XSession,
+    XSessionBuilder,
 };

@@ -238,7 +238,9 @@ impl XSessionBuilder {
 
         // Verify backend is available
         if !backend.is_available() {
-            return Err(Error::BackendNotAvailable(backend.binary_name().to_string()));
+            return Err(Error::BackendNotAvailable(
+                backend.binary_name().to_string(),
+            ));
         }
 
         // Allocate unique display number
@@ -267,10 +269,7 @@ impl XSessionBuilder {
                     // Keep this connection for reuse instead of creating a new one later
 
                     #[cfg(feature = "tracing")]
-                    tracing::debug!(
-                        elapsed_ms = start.elapsed().as_millis(),
-                        "X server ready"
-                    );
+                    tracing::debug!(elapsed_ms = start.elapsed().as_millis(), "X server ready");
 
                     return Ok(XSession {
                         display_num,

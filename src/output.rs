@@ -27,10 +27,10 @@
 //! - **Scannable**: Aligned columns, consistent spacing
 //! - **No clutter**: No framework noise, just the facts
 
-use std::fmt;
-use std::time::Duration;
 use crate::collector::TestResult;
 use crate::signals::RewardSignal;
+use std::fmt;
+use std::time::Duration;
 
 /// ANSI color codes
 ///
@@ -66,7 +66,12 @@ pub fn print_results(title: &str, results: &[TestResult], elapsed: Duration) {
     } else {
         format!("{}NO{}", colors::RED, colors::RESET)
     };
-    println!("{}ALL TESTS PASSED?{}  {}", colors::BOLD, colors::RESET, status);
+    println!(
+        "{}ALL TESTS PASSED?{}  {}",
+        colors::BOLD,
+        colors::RESET,
+        status
+    );
     println!();
 
     println!("{}═══ Checks ═══{}", colors::BOLD, colors::RESET);
@@ -76,7 +81,12 @@ pub fn print_results(title: &str, results: &[TestResult], elapsed: Duration) {
 
     println!();
     println!("Passed: {}/{}", passed, total);
-    println!("{}Time: {:.3}s{}", colors::DIM, elapsed.as_secs_f64(), colors::RESET);
+    println!(
+        "{}Time: {:.3}s{}",
+        colors::DIM,
+        elapsed.as_secs_f64(),
+        colors::RESET
+    );
     println!();
 }
 
@@ -143,17 +153,25 @@ pub fn print_reward_summary(signals: &[Box<dyn RewardSignal>]) {
     println!("{}═══ Rewards ═══{}", colors::BOLD, colors::RESET);
 
     let total_weight: f64 = signals.iter().map(|s| s.weight()).sum();
-    let weighted_sum: f64 = signals.iter()
-        .map(|s| s.normalized() * s.weight())
-        .sum();
-    let aggregate = if total_weight > 0.0 { weighted_sum / total_weight } else { 0.0 };
+    let weighted_sum: f64 = signals.iter().map(|s| s.normalized() * s.weight()).sum();
+    let aggregate = if total_weight > 0.0 {
+        weighted_sum / total_weight
+    } else {
+        0.0
+    };
 
     for signal in signals {
         let met = if signal.target_met() { "✓" } else { "○" };
-        let color = if signal.target_met() { colors::GREEN } else { colors::YELLOW };
+        let color = if signal.target_met() {
+            colors::GREEN
+        } else {
+            colors::YELLOW
+        };
         println!(
             "  {}{}{} {} = {:.2} (norm: {:.2}, weight: {:.1})",
-            color, met, colors::RESET,
+            color,
+            met,
+            colors::RESET,
             signal.name(),
             signal.value(),
             signal.normalized(),
@@ -169,7 +187,12 @@ pub fn print_reward_summary(signals: &[Box<dyn RewardSignal>]) {
     } else {
         colors::RED
     };
-    println!("  {}Aggregate: {:.1}%{}", agg_color, aggregate * 100.0, colors::RESET);
+    println!(
+        "  {}Aggregate: {:.1}%{}",
+        agg_color,
+        aggregate * 100.0,
+        colors::RESET
+    );
     println!();
 }
 

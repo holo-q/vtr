@@ -1,7 +1,7 @@
-use std::cell::RefCell;
-use std::time::Instant;
 use crate::signals::ScalarSignal;
 use crate::trace::TraceSnapshot;
+use std::cell::RefCell;
+use std::time::Instant;
 
 thread_local! {
     static CONTEXT: RefCell<Option<VtrContext>> = RefCell::new(None);
@@ -72,9 +72,7 @@ where
 
     let result = f();
 
-    let context = CONTEXT.with(|ctx| {
-        ctx.borrow_mut().take().unwrap_or_default()
-    });
+    let context = CONTEXT.with(|ctx| ctx.borrow_mut().take().unwrap_or_default());
 
     (result, context)
 }

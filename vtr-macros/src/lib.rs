@@ -186,16 +186,16 @@ fn parse_duration(s: &str) -> syn::Result<TokenStream2> {
             })?;
             return Ok(quote! { std::time::Duration::from_millis(#ms) });
         }
-        let secs: u64 = secs.parse().map_err(|_| {
-            syn::Error::new(proc_macro2::Span::call_site(), "invalid seconds")
-        })?;
+        let secs: u64 = secs
+            .parse()
+            .map_err(|_| syn::Error::new(proc_macro2::Span::call_site(), "invalid seconds"))?;
         return Ok(quote! { std::time::Duration::from_secs(#secs) });
     }
 
     if let Some(mins) = s.strip_suffix('m') {
-        let mins: u64 = mins.parse().map_err(|_| {
-            syn::Error::new(proc_macro2::Span::call_site(), "invalid minutes")
-        })?;
+        let mins: u64 = mins
+            .parse()
+            .map_err(|_| syn::Error::new(proc_macro2::Span::call_site(), "invalid minutes"))?;
         return Ok(quote! { std::time::Duration::from_secs(#mins * 60) });
     }
 
@@ -277,10 +277,7 @@ fn expand_checkpoint(args: CheckpointArgs, input: ItemFn) -> syn::Result<TokenSt
             vtr::checkpoint!(#name);
         }
     } else {
-        let field_tokens: Vec<_> = fields
-            .iter()
-            .map(|(k, v)| quote! { #k = #v })
-            .collect();
+        let field_tokens: Vec<_> = fields.iter().map(|(k, v)| quote! { #k = #v }).collect();
         quote! {
             vtr::checkpoint!(#name, #(#field_tokens),*);
         }
@@ -377,10 +374,7 @@ fn expand_boundary(args: BoundaryArgs, input: ItemFn) -> syn::Result<TokenStream
             vtr::boundary!(#system, #op_str);
         }
     } else {
-        let field_tokens: Vec<_> = fields
-            .iter()
-            .map(|(k, v)| quote! { #k = #v })
-            .collect();
+        let field_tokens: Vec<_> = fields.iter().map(|(k, v)| quote! { #k = #v }).collect();
         quote! {
             vtr::boundary!(#system, #op_str, #(#field_tokens),*);
         }
@@ -476,10 +470,7 @@ fn expand_effect(args: EffectArgs, input: ItemFn) -> syn::Result<TokenStream2> {
             vtr::effect!(#kind, #op_str);
         }
     } else {
-        let field_tokens: Vec<_> = fields
-            .iter()
-            .map(|(k, v)| quote! { #k = #v })
-            .collect();
+        let field_tokens: Vec<_> = fields.iter().map(|(k, v)| quote! { #k = #v }).collect();
         quote! {
             vtr::effect!(#kind, #op_str, #(#field_tokens),*);
         }
@@ -651,11 +642,7 @@ impl syn::parse::Parse for InstrumentArgs {
 }
 
 fn expand_instrument(args: InstrumentArgs, input: ItemFn) -> syn::Result<TokenStream2> {
-    let InstrumentArgs {
-        name,
-        skip,
-        fields,
-    } = args;
+    let InstrumentArgs { name, skip, fields } = args;
 
     let attrs = &input.attrs;
     let vis = &input.vis;
@@ -687,10 +674,7 @@ fn expand_instrument(args: InstrumentArgs, input: ItemFn) -> syn::Result<TokenSt
         .collect();
 
     // Additional fields from attribute
-    let extra_fields: Vec<TokenStream2> = fields
-        .iter()
-        .map(|(k, v)| quote! { #k = #v })
-        .collect();
+    let extra_fields: Vec<TokenStream2> = fields.iter().map(|(k, v)| quote! { #k = #v }).collect();
 
     let all_fields: Vec<&TokenStream2> = param_fields.iter().chain(extra_fields.iter()).collect();
 
@@ -943,96 +927,76 @@ fn instrument_stmt(stmt: &syn::Stmt, fn_name: &str) -> syn::Stmt {
 fn instrument_expr(expr: &syn::Expr, fn_name: &str) -> syn::Expr {
     match expr {
         // Primary targets: if and match
-        syn::Expr::If(expr_if) => {
-            syn::Expr::If(instrument_if(expr_if, fn_name))
-        }
-        syn::Expr::Match(expr_match) => {
-            syn::Expr::Match(instrument_match(expr_match, fn_name))
-        }
+        syn::Expr::If(expr_if) => syn::Expr::If(instrument_if(expr_if, fn_name)),
+        syn::Expr::Match(expr_match) => syn::Expr::Match(instrument_match(expr_match, fn_name)),
 
         // Recurse into blocks
-        syn::Expr::Block(expr_block) => {
-            syn::Expr::Block(syn::ExprBlock {
-                attrs: expr_block.attrs.clone(),
-                label: expr_block.label.clone(),
-                block: instrument_block(&expr_block.block, fn_name),
-            })
-        }
+        syn::Expr::Block(expr_block) => syn::Expr::Block(syn::ExprBlock {
+            attrs: expr_block.attrs.clone(),
+            label: expr_block.label.clone(),
+            block: instrument_block(&expr_block.block, fn_name),
+        }),
 
         // Recurse into loops
-        syn::Expr::Loop(expr_loop) => {
-            syn::Expr::Loop(syn::ExprLoop {
-                attrs: expr_loop.attrs.clone(),
-                label: expr_loop.label.clone(),
-                loop_token: expr_loop.loop_token,
-                body: instrument_block(&expr_loop.body, fn_name),
-            })
-        }
-        syn::Expr::While(expr_while) => {
-            syn::Expr::While(syn::ExprWhile {
-                attrs: expr_while.attrs.clone(),
-                label: expr_while.label.clone(),
-                while_token: expr_while.while_token,
-                cond: Box::new(instrument_expr(&expr_while.cond, fn_name)),
-                body: instrument_block(&expr_while.body, fn_name),
-            })
-        }
-        syn::Expr::ForLoop(expr_for) => {
-            syn::Expr::ForLoop(syn::ExprForLoop {
-                attrs: expr_for.attrs.clone(),
-                label: expr_for.label.clone(),
-                for_token: expr_for.for_token,
-                pat: expr_for.pat.clone(),
-                in_token: expr_for.in_token,
-                expr: Box::new(instrument_expr(&expr_for.expr, fn_name)),
-                body: instrument_block(&expr_for.body, fn_name),
-            })
-        }
+        syn::Expr::Loop(expr_loop) => syn::Expr::Loop(syn::ExprLoop {
+            attrs: expr_loop.attrs.clone(),
+            label: expr_loop.label.clone(),
+            loop_token: expr_loop.loop_token,
+            body: instrument_block(&expr_loop.body, fn_name),
+        }),
+        syn::Expr::While(expr_while) => syn::Expr::While(syn::ExprWhile {
+            attrs: expr_while.attrs.clone(),
+            label: expr_while.label.clone(),
+            while_token: expr_while.while_token,
+            cond: Box::new(instrument_expr(&expr_while.cond, fn_name)),
+            body: instrument_block(&expr_while.body, fn_name),
+        }),
+        syn::Expr::ForLoop(expr_for) => syn::Expr::ForLoop(syn::ExprForLoop {
+            attrs: expr_for.attrs.clone(),
+            label: expr_for.label.clone(),
+            for_token: expr_for.for_token,
+            pat: expr_for.pat.clone(),
+            in_token: expr_for.in_token,
+            expr: Box::new(instrument_expr(&expr_for.expr, fn_name)),
+            body: instrument_block(&expr_for.body, fn_name),
+        }),
 
         // Recurse into closures
-        syn::Expr::Closure(expr_closure) => {
-            syn::Expr::Closure(syn::ExprClosure {
-                attrs: expr_closure.attrs.clone(),
-                lifetimes: expr_closure.lifetimes.clone(),
-                constness: expr_closure.constness,
-                movability: expr_closure.movability,
-                asyncness: expr_closure.asyncness,
-                capture: expr_closure.capture,
-                or1_token: expr_closure.or1_token,
-                inputs: expr_closure.inputs.clone(),
-                or2_token: expr_closure.or2_token,
-                output: expr_closure.output.clone(),
-                body: Box::new(instrument_expr(&expr_closure.body, fn_name)),
-            })
-        }
+        syn::Expr::Closure(expr_closure) => syn::Expr::Closure(syn::ExprClosure {
+            attrs: expr_closure.attrs.clone(),
+            lifetimes: expr_closure.lifetimes.clone(),
+            constness: expr_closure.constness,
+            movability: expr_closure.movability,
+            asyncness: expr_closure.asyncness,
+            capture: expr_closure.capture,
+            or1_token: expr_closure.or1_token,
+            inputs: expr_closure.inputs.clone(),
+            or2_token: expr_closure.or2_token,
+            output: expr_closure.output.clone(),
+            body: Box::new(instrument_expr(&expr_closure.body, fn_name)),
+        }),
 
         // Recurse into async blocks
-        syn::Expr::Async(expr_async) => {
-            syn::Expr::Async(syn::ExprAsync {
-                attrs: expr_async.attrs.clone(),
-                async_token: expr_async.async_token,
-                capture: expr_async.capture,
-                block: instrument_block(&expr_async.block, fn_name),
-            })
-        }
+        syn::Expr::Async(expr_async) => syn::Expr::Async(syn::ExprAsync {
+            attrs: expr_async.attrs.clone(),
+            async_token: expr_async.async_token,
+            capture: expr_async.capture,
+            block: instrument_block(&expr_async.block, fn_name),
+        }),
 
         // Recurse into unsafe blocks
-        syn::Expr::Unsafe(expr_unsafe) => {
-            syn::Expr::Unsafe(syn::ExprUnsafe {
-                attrs: expr_unsafe.attrs.clone(),
-                unsafe_token: expr_unsafe.unsafe_token,
-                block: instrument_block(&expr_unsafe.block, fn_name),
-            })
-        }
+        syn::Expr::Unsafe(expr_unsafe) => syn::Expr::Unsafe(syn::ExprUnsafe {
+            attrs: expr_unsafe.attrs.clone(),
+            unsafe_token: expr_unsafe.unsafe_token,
+            block: instrument_block(&expr_unsafe.block, fn_name),
+        }),
 
         // Recurse into try blocks
-        syn::Expr::TryBlock(expr_try) => {
-            syn::Expr::TryBlock(syn::ExprTryBlock {
-                attrs: expr_try.attrs.clone(),
-                try_token: expr_try.try_token,
-                block: instrument_block(&expr_try.block, fn_name),
-            })
-        }
+        syn::Expr::TryBlock(expr_try) => syn::Expr::TryBlock(syn::ExprTryBlock {
+            attrs: expr_try.attrs.clone(),
+            try_token: expr_try.try_token,
+            block: instrument_block(&expr_try.block, fn_name),
+        }),
 
         // Other expressions pass through unchanged
         _ => expr.clone(),
@@ -1054,7 +1018,7 @@ fn is_tracing_internal(cond_str: &str) -> bool {
         || cond_str.contains("tracing::level_enabled")
         || cond_str.contains("tracing::if_log_enabled")
         || cond_str.contains(":: tracing :: Level ::")
-        || cond_str.contains("__tracing_")  // internal tracing identifiers
+        || cond_str.contains("__tracing_") // internal tracing identifiers
 }
 
 /// Instrument an if expression with decision! calls in each branch
@@ -1063,10 +1027,7 @@ fn instrument_if(expr_if: &syn::ExprIf, fn_name: &str) -> syn::ExprIf {
     let cond = &expr_if.cond;
     let cond_str = quote!(#cond).to_string();
     // Clean up the string (remove excessive whitespace)
-    let cond_str = cond_str
-        .split_whitespace()
-        .collect::<Vec<_>>()
-        .join(" ");
+    let cond_str = cond_str.split_whitespace().collect::<Vec<_>>().join(" ");
 
     // Skip tracing-internal conditionals (from expanded #[instrument] macros)
     // Still recurse into branches to catch user code nested inside
@@ -1099,9 +1060,7 @@ fn instrument_if(expr_if: &syn::ExprIf, fn_name: &str) -> syn::ExprIf {
     let instrumented_else = expr_if.else_branch.as_ref().map(|(else_token, else_expr)| {
         let instrumented_else_expr: syn::Expr = match else_expr.as_ref() {
             // else if ...
-            syn::Expr::If(else_if) => {
-                syn::Expr::If(instrument_if(else_if, fn_name))
-            }
+            syn::Expr::If(else_if) => syn::Expr::If(instrument_if(else_if, fn_name)),
             // else { ... }
             syn::Expr::Block(else_block) => {
                 let else_decision = quote! {
@@ -1288,9 +1247,8 @@ fn expand_state_machine(args: StateMachineArgs, input: ItemFn) -> syn::Result<To
 
     // Parse the observe field expression
     let observe_str = observe.value();
-    let observe_expr: syn::Expr = syn::parse_str(&observe_str).map_err(|e| {
-        syn::Error::new(observe.span(), format!("invalid expression: {}", e))
-    })?;
+    let observe_expr: syn::Expr = syn::parse_str(&observe_str)
+        .map_err(|e| syn::Error::new(observe.span(), format!("invalid expression: {}", e)))?;
 
     let is_async = sig.asyncness.is_some();
 
@@ -1740,17 +1698,15 @@ fn expand_stroboscope(args: StroboscopeArgs, input: ItemFn) -> syn::Result<Token
     let param_sig: Vec<String> = sig
         .inputs
         .iter()
-        .filter_map(|arg| {
-            match arg {
-                syn::FnArg::Receiver(_) => Some("self".to_string()),
-                syn::FnArg::Typed(pat_type) => {
-                    if let syn::Pat::Ident(pat_ident) = pat_type.pat.as_ref() {
-                        let name = pat_ident.ident.to_string();
-                        let ty = pat_type.ty.to_token_stream().to_string();
-                        Some(format!("{}: {}", name, ty))
-                    } else {
-                        None
-                    }
+        .filter_map(|arg| match arg {
+            syn::FnArg::Receiver(_) => Some("self".to_string()),
+            syn::FnArg::Typed(pat_type) => {
+                if let syn::Pat::Ident(pat_ident) = pat_type.pat.as_ref() {
+                    let name = pat_ident.ident.to_string();
+                    let ty = pat_type.ty.to_token_stream().to_string();
+                    Some(format!("{}: {}", name, ty))
+                } else {
+                    None
                 }
             }
         })
@@ -1883,9 +1839,7 @@ fn strobe_block(block: &syn::Block, fn_name: &str, skip: &[syn::Ident]) -> syn::
 #[cfg(feature = "stroboscope")]
 fn strobe_stmt(stmt: &syn::Stmt, fn_name: &str, skip: &[syn::Ident]) -> Vec<syn::Stmt> {
     match stmt {
-        syn::Stmt::Local(local) => {
-            strobe_local(local, fn_name, skip)
-        }
+        syn::Stmt::Local(local) => strobe_local(local, fn_name, skip),
         syn::Stmt::Expr(expr, semi) => {
             let instrumented = strobe_expr(expr, fn_name, skip);
             vec![syn::Stmt::Expr(instrumented, *semi)]
@@ -1964,21 +1918,23 @@ fn strobe_local(local: &syn::Local, fn_name: &str, skip: &[syn::Ident]) -> Vec<s
 fn extract_pat_idents(pat: &syn::Pat) -> Vec<&syn::Ident> {
     match pat {
         syn::Pat::Ident(pat_ident) => vec![&pat_ident.ident],
-        syn::Pat::Tuple(pat_tuple) => {
-            pat_tuple.elems.iter().flat_map(extract_pat_idents).collect()
-        }
-        syn::Pat::TupleStruct(pat_ts) => {
-            pat_ts.elems.iter().flat_map(extract_pat_idents).collect()
-        }
-        syn::Pat::Struct(pat_struct) => {
-            pat_struct.fields.iter().filter_map(|f| {
+        syn::Pat::Tuple(pat_tuple) => pat_tuple
+            .elems
+            .iter()
+            .flat_map(extract_pat_idents)
+            .collect(),
+        syn::Pat::TupleStruct(pat_ts) => pat_ts.elems.iter().flat_map(extract_pat_idents).collect(),
+        syn::Pat::Struct(pat_struct) => pat_struct
+            .fields
+            .iter()
+            .filter_map(|f| {
                 if let syn::Member::Named(ident) = &f.member {
                     Some(ident)
                 } else {
                     None
                 }
-            }).collect()
-        }
+            })
+            .collect(),
         _ => vec![],
     }
 }
@@ -1988,80 +1944,64 @@ fn extract_pat_idents(pat: &syn::Pat) -> Vec<&syn::Ident> {
 fn strobe_expr(expr: &syn::Expr, fn_name: &str, skip: &[syn::Ident]) -> syn::Expr {
     match expr {
         // If expressions - log the condition result and which branch taken
-        syn::Expr::If(expr_if) => {
-            syn::Expr::If(strobe_if(expr_if, fn_name, skip))
-        }
+        syn::Expr::If(expr_if) => syn::Expr::If(strobe_if(expr_if, fn_name, skip)),
 
         // Match expressions - log which arm matched
-        syn::Expr::Match(expr_match) => {
-            syn::Expr::Match(strobe_match(expr_match, fn_name, skip))
-        }
+        syn::Expr::Match(expr_match) => syn::Expr::Match(strobe_match(expr_match, fn_name, skip)),
 
         // Recurse into blocks
-        syn::Expr::Block(expr_block) => {
-            syn::Expr::Block(syn::ExprBlock {
-                attrs: expr_block.attrs.clone(),
-                label: expr_block.label.clone(),
-                block: strobe_block(&expr_block.block, fn_name, skip),
-            })
-        }
+        syn::Expr::Block(expr_block) => syn::Expr::Block(syn::ExprBlock {
+            attrs: expr_block.attrs.clone(),
+            label: expr_block.label.clone(),
+            block: strobe_block(&expr_block.block, fn_name, skip),
+        }),
 
         // Recurse into loops
-        syn::Expr::Loop(expr_loop) => {
-            syn::Expr::Loop(syn::ExprLoop {
-                attrs: expr_loop.attrs.clone(),
-                label: expr_loop.label.clone(),
-                loop_token: expr_loop.loop_token,
-                body: strobe_block(&expr_loop.body, fn_name, skip),
-            })
-        }
-        syn::Expr::While(expr_while) => {
-            syn::Expr::While(syn::ExprWhile {
-                attrs: expr_while.attrs.clone(),
-                label: expr_while.label.clone(),
-                while_token: expr_while.while_token,
-                cond: Box::new(strobe_expr(&expr_while.cond, fn_name, skip)),
-                body: strobe_block(&expr_while.body, fn_name, skip),
-            })
-        }
-        syn::Expr::ForLoop(expr_for) => {
-            syn::Expr::ForLoop(syn::ExprForLoop {
-                attrs: expr_for.attrs.clone(),
-                label: expr_for.label.clone(),
-                for_token: expr_for.for_token,
-                pat: expr_for.pat.clone(),
-                in_token: expr_for.in_token,
-                expr: Box::new(strobe_expr(&expr_for.expr, fn_name, skip)),
-                body: strobe_block(&expr_for.body, fn_name, skip),
-            })
-        }
+        syn::Expr::Loop(expr_loop) => syn::Expr::Loop(syn::ExprLoop {
+            attrs: expr_loop.attrs.clone(),
+            label: expr_loop.label.clone(),
+            loop_token: expr_loop.loop_token,
+            body: strobe_block(&expr_loop.body, fn_name, skip),
+        }),
+        syn::Expr::While(expr_while) => syn::Expr::While(syn::ExprWhile {
+            attrs: expr_while.attrs.clone(),
+            label: expr_while.label.clone(),
+            while_token: expr_while.while_token,
+            cond: Box::new(strobe_expr(&expr_while.cond, fn_name, skip)),
+            body: strobe_block(&expr_while.body, fn_name, skip),
+        }),
+        syn::Expr::ForLoop(expr_for) => syn::Expr::ForLoop(syn::ExprForLoop {
+            attrs: expr_for.attrs.clone(),
+            label: expr_for.label.clone(),
+            for_token: expr_for.for_token,
+            pat: expr_for.pat.clone(),
+            in_token: expr_for.in_token,
+            expr: Box::new(strobe_expr(&expr_for.expr, fn_name, skip)),
+            body: strobe_block(&expr_for.body, fn_name, skip),
+        }),
 
         // Recurse into closures
-        syn::Expr::Closure(expr_closure) => {
-            syn::Expr::Closure(syn::ExprClosure {
-                attrs: expr_closure.attrs.clone(),
-                lifetimes: expr_closure.lifetimes.clone(),
-                constness: expr_closure.constness,
-                movability: expr_closure.movability,
-                asyncness: expr_closure.asyncness,
-                capture: expr_closure.capture,
-                or1_token: expr_closure.or1_token,
-                inputs: expr_closure.inputs.clone(),
-                or2_token: expr_closure.or2_token,
-                output: expr_closure.output.clone(),
-                body: Box::new(strobe_expr(&expr_closure.body, fn_name, skip)),
-            })
-        }
+        syn::Expr::Closure(expr_closure) => syn::Expr::Closure(syn::ExprClosure {
+            attrs: expr_closure.attrs.clone(),
+            lifetimes: expr_closure.lifetimes.clone(),
+            constness: expr_closure.constness,
+            movability: expr_closure.movability,
+            asyncness: expr_closure.asyncness,
+            capture: expr_closure.capture,
+            or1_token: expr_closure.or1_token,
+            inputs: expr_closure.inputs.clone(),
+            or2_token: expr_closure.or2_token,
+            output: expr_closure.output.clone(),
+            body: Box::new(strobe_expr(&expr_closure.body, fn_name, skip)),
+        }),
 
         // Recurse into async blocks
-        syn::Expr::Async(expr_async) => {
-            syn::Expr::Async(syn::ExprAsync {
-                attrs: expr_async.attrs.clone(),
-                async_token: expr_async.async_token,
-                capture: expr_async.capture,
-                block: strobe_block(&expr_async.block, fn_name, skip),
-            })
-        }
+        syn::Expr::Async(expr_async) => syn::Expr::Async(syn::ExprAsync {
+            attrs: expr_async.attrs.clone(),
+            async_token: expr_async.async_token,
+            capture: expr_async.capture,
+            block: strobe_block(&expr_async.block, fn_name, skip),
+        }),
 
         // Pass through other expressions unchanged
         _ => expr.clone(),
@@ -2114,9 +2054,7 @@ fn strobe_if(expr_if: &syn::ExprIf, fn_name: &str, skip: &[syn::Ident]) -> syn::
     // Instrument else branch if present
     let instrumented_else = expr_if.else_branch.as_ref().map(|(else_token, else_expr)| {
         let instrumented_else_expr: syn::Expr = match else_expr.as_ref() {
-            syn::Expr::If(else_if) => {
-                syn::Expr::If(strobe_if(else_if, fn_name, skip))
-            }
+            syn::Expr::If(else_if) => syn::Expr::If(strobe_if(else_if, fn_name, skip)),
             syn::Expr::Block(else_block) => {
                 let else_log: syn::Stmt = syn::parse_quote! {
                     tracing::trace!(
@@ -2159,7 +2097,10 @@ fn strobe_if(expr_if: &syn::ExprIf, fn_name: &str, skip: &[syn::Ident]) -> syn::
 fn strobe_match(expr_match: &syn::ExprMatch, fn_name: &str, skip: &[syn::Ident]) -> syn::ExprMatch {
     let match_expr = &expr_match.expr;
     let match_expr_str = quote!(#match_expr).to_string();
-    let match_expr_str = match_expr_str.split_whitespace().collect::<Vec<_>>().join(" ");
+    let match_expr_str = match_expr_str
+        .split_whitespace()
+        .collect::<Vec<_>>()
+        .join(" ");
 
     // Instrument each arm
     let instrumented_arms: Vec<syn::Arm> = expr_match

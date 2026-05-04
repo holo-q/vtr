@@ -23,12 +23,7 @@ pub struct GradientSignal {
 
 impl GradientSignal {
     /// Create a new gradient signal
-    pub fn new(
-        name: impl Into<String>,
-        current: f64,
-        baseline: f64,
-        direction: Direction,
-    ) -> Self {
+    pub fn new(name: impl Into<String>, current: f64, baseline: f64, direction: Direction) -> Self {
         Self {
             name: name.into(),
             current,
@@ -130,9 +125,9 @@ impl RewardSignal for GradientSignal {
         // - For Maximize: positive percent = improvement, keep as-is
         // - For Target: already adjusted in delta_percent
         let adjusted_percent = match self.direction {
-            Direction::Minimize => -percent,  // Invert so decrease maps to positive
+            Direction::Minimize => -percent, // Invert so decrease maps to positive
             Direction::Maximize => percent,
-            Direction::Target(_) => percent,  // Already correct sign from delta_percent
+            Direction::Target(_) => percent, // Already correct sign from delta_percent
         };
 
         // Map using tanh for smooth sigmoid
@@ -189,8 +184,8 @@ mod tests {
         // Got closer to target (100)
         let sig = GradientSignal::new(
             "precision",
-            95.0,  // current (5 away from target)
-            80.0,  // baseline (20 away from target)
+            95.0, // current (5 away from target)
+            80.0, // baseline (20 away from target)
             Direction::Target(100.0),
         );
         assert_eq!(sig.delta(), 15.0); // 20 - 5 = 15 improvement
@@ -199,8 +194,8 @@ mod tests {
         // Got farther from target (100)
         let sig = GradientSignal::new(
             "precision",
-            70.0,  // current (30 away from target)
-            80.0,  // baseline (20 away from target)
+            70.0, // current (30 away from target)
+            80.0, // baseline (20 away from target)
             Direction::Target(100.0),
         );
         assert_eq!(sig.delta(), -10.0); // 20 - 30 = -10 regression

@@ -21,7 +21,7 @@
 //! }
 //! ```
 
-use super::state::{WmStateSnapshot, WindowState};
+use super::state::{WindowState, WmStateSnapshot};
 use super::Window;
 use crate::signals::BinarySignal;
 
@@ -154,16 +154,10 @@ pub struct Deviation {
 #[derive(Debug, Clone)]
 pub enum DeviationKind {
     /// Window position differs
-    Position {
-        dx: i16,
-        dy: i16,
-    },
+    Position { dx: i16, dy: i16 },
 
     /// Window size differs
-    Size {
-        dw: i16,
-        dh: i16,
-    },
+    Size { dw: i16, dh: i16 },
 
     /// Window states differ
     State {
@@ -178,10 +172,7 @@ pub enum DeviationKind {
     },
 
     /// Desktop assignment differs
-    Desktop {
-        expected: u32,
-        actual: u32,
-    },
+    Desktop { expected: u32, actual: u32 },
 
     /// Window exists in expected but not in actual
     MissingWindow,
@@ -210,7 +201,10 @@ impl std::fmt::Display for DeviationKind {
             DeviationKind::State { missing, extra } => {
                 write!(f, "states (missing: {:?}, extra: {:?})", missing, extra)
             }
-            DeviationKind::Stacking { expected_pos, actual_pos } => {
+            DeviationKind::Stacking {
+                expected_pos,
+                actual_pos,
+            } => {
                 write!(f, "stacking ({} → {})", expected_pos, actual_pos)
             }
             DeviationKind::Desktop { expected, actual } => {
@@ -329,9 +323,11 @@ impl ComparisonResult {
                 deviations.push(Deviation {
                     window: expected_win.id,
                     kind: DeviationKind::MissingWindow,
-                    expected: format!("window {:x} ({})",
+                    expected: format!(
+                        "window {:x} ({})",
                         expected_win.id,
-                        expected_win.name.as_deref().unwrap_or("unnamed")),
+                        expected_win.name.as_deref().unwrap_or("unnamed")
+                    ),
                     actual: "not found".to_string(),
                 });
             }
@@ -344,9 +340,11 @@ impl ComparisonResult {
                     window: actual_win.id,
                     kind: DeviationKind::ExtraWindow,
                     expected: "not expected".to_string(),
-                    actual: format!("window {:x} ({})",
+                    actual: format!(
+                        "window {:x} ({})",
                         actual_win.id,
-                        actual_win.name.as_deref().unwrap_or("unnamed")),
+                        actual_win.name.as_deref().unwrap_or("unnamed")
+                    ),
                 });
             }
         }
@@ -364,7 +362,10 @@ impl ComparisonResult {
         if self.equivalent {
             BinarySignal::pass(
                 "state_comparison",
-                format!("{}/{} windows matched", self.windows_matched, self.windows_compared),
+                format!(
+                    "{}/{} windows matched",
+                    self.windows_matched, self.windows_compared
+                ),
             )
         } else {
             BinarySignal::fail(
@@ -431,17 +432,24 @@ impl ComparisonResult {
 
     /// Get deviations for a specific window
     pub fn window_deviations(&self, window: Window) -> Vec<&Deviation> {
-        self.deviations.iter().filter(|d| d.window == window).collect()
+        self.deviations
+            .iter()
+            .filter(|d| d.window == window)
+            .collect()
     }
 
     /// Check if there are any position deviations
     pub fn has_position_deviations(&self) -> bool {
-        self.deviations.iter().any(|d| matches!(d.kind, DeviationKind::Position { .. }))
+        self.deviations
+            .iter()
+            .any(|d| matches!(d.kind, DeviationKind::Position { .. }))
     }
 
     /// Check if there are any state deviations
     pub fn has_state_deviations(&self) -> bool {
-        self.deviations.iter().any(|d| matches!(d.kind, DeviationKind::State { .. }))
+        self.deviations
+            .iter()
+            .any(|d| matches!(d.kind, DeviationKind::State { .. }))
     }
 }
 
@@ -485,7 +493,8 @@ fn find_matching_window<'a>(
             if let Some(ref cand_type) = candidate.window_type {
                 if cand_type == target_type
                     && candidate.geometry.2 == target.geometry.2  // same width
-                    && candidate.geometry.3 == target.geometry.3  // same height
+                    && candidate.geometry.3 == target.geometry.3
+                // same height
                 {
                     return Some((i, candidate));
                 }
@@ -593,7 +602,7 @@ mod tests {
             window_type: None,
             mapped: true,
             parent: 0,
-            name: Some(format!("window_{:x}", id)),  // Give windows names for matching
+            name: Some(format!("window_{:x}", id)), // Give windows names for matching
             class: None,
         }
     }
@@ -626,7 +635,7 @@ mod tests {
     #[test]
     fn test_position_deviation() {
         let win1 = make_window(0x1000, 100, 100, 640, 480);
-        let win2 = make_window(0x1000, 110, 105, 640, 480);  // 10px X, 5px Y off
+        let win2 = make_window(0x1000, 110, 105, 640, 480); // 10px X, 5px Y off
 
         let snapshot1 = make_snapshot(vec![win1]);
         let snapshot2 = make_snapshot(vec![win2]);
@@ -637,11 +646,8 @@ mod tests {
         assert!(result.has_position_deviations());
 
         // With 15px tolerance - should pass
-        let result = ComparisonResult::compare(
-            &snapshot1,
-            &snapshot2,
-            &Tolerance::default().position(15),
-        );
+        let result =
+            ComparisonResult::compare(&snapshot1, &snapshot2, &Tolerance::default().position(15));
         assert!(result.equivalent);
     }
 
@@ -657,8 +663,14 @@ mod tests {
         assert!(!result.equivalent);
 
         // Should have both missing and extra window deviations
-        assert!(result.deviations.iter().any(|d| matches!(d.kind, DeviationKind::MissingWindow)));
-        assert!(result.deviations.iter().any(|d| matches!(d.kind, DeviationKind::ExtraWindow)));
+        assert!(result
+            .deviations
+            .iter()
+            .any(|d| matches!(d.kind, DeviationKind::MissingWindow)));
+        assert!(result
+            .deviations
+            .iter()
+            .any(|d| matches!(d.kind, DeviationKind::ExtraWindow)));
     }
 
     #[test]

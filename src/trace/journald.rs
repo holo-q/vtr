@@ -270,8 +270,7 @@ where
         }
 
         // Send to journald
-        let field_refs: Vec<(&str, &str)> =
-            fields.iter().map(|(k, v)| (*k, v.as_str())).collect();
+        let field_refs: Vec<(&str, &str)> = fields.iter().map(|(k, v)| (*k, v.as_str())).collect();
 
         let _ = libsystemd::logging::journal_send(
             level_to_priority(level),

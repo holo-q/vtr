@@ -7,14 +7,14 @@
 //! - `Prompter`: Generate Claude prompts based on verification results
 //! - `Orchestrator`: Coordinate VTR workflow (future: swarm coordination)
 
-pub mod verifier;
-pub mod tracer;
-pub mod reward;
-pub mod prompter;
 pub mod orchestrator;
+pub mod prompter;
+pub mod reward;
+pub mod tracer;
+pub mod verifier;
 
-pub use verifier::{VerifyResult, Verifier};
-pub use tracer::{TraceEvent, Tracer, TraceCollector};
-pub use reward::{RewardVector, ImprovementHint};
-pub use prompter::{PromptContext, Prompter};
 pub use orchestrator::Orchestrator;
+pub use prompter::{PromptContext, Prompter};
+pub use reward::{ImprovementHint, RewardVector};
+pub use tracer::{TraceCollector, TraceEvent, Tracer};
+pub use verifier::{Verifier, VerifyResult};

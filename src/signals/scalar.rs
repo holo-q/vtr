@@ -79,8 +79,8 @@ impl ScalarSignal {
     pub fn with_range(
         name: impl Into<String>,
         value: f64,
-        _min: f64,  // For future use / documentation
-        _max: f64,  // For future use / documentation
+        _min: f64, // For future use / documentation
+        _max: f64, // For future use / documentation
         target: f64,
         direction: Direction,
     ) -> Self {

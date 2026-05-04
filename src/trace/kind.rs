@@ -71,14 +71,14 @@ impl TraceKind {
     /// - Error: bold red for errors
     pub fn color(&self) -> &'static str {
         match self {
-            TraceKind::Enter | TraceKind::Exit => "\x1b[36m",  // cyan
-            TraceKind::Event => "",                             // default (no color)
-            TraceKind::Boundary => "\x1b[35m",                 // magenta
-            TraceKind::State => "\x1b[33m",                    // yellow
-            TraceKind::Decision => "\x1b[34m",                 // blue
-            TraceKind::Effect => "\x1b[31m",                   // red
-            TraceKind::Checkpoint => "\x1b[32m",               // green
-            TraceKind::Error => "\x1b[1;31m",                  // bold red
+            TraceKind::Enter | TraceKind::Exit => "\x1b[36m", // cyan
+            TraceKind::Event => "",                           // default (no color)
+            TraceKind::Boundary => "\x1b[35m",                // magenta
+            TraceKind::State => "\x1b[33m",                   // yellow
+            TraceKind::Decision => "\x1b[34m",                // blue
+            TraceKind::Effect => "\x1b[31m",                  // red
+            TraceKind::Checkpoint => "\x1b[32m",              // green
+            TraceKind::Error => "\x1b[1;31m",                 // bold red
         }
     }
 }

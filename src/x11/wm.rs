@@ -29,9 +29,9 @@ use std::time::{Duration, Instant};
 use x11rb::connection::Connection;
 use x11rb::protocol::xproto::*;
 
+use super::ewmh::Ewmh;
 use super::process::{find_binary, TestProcess};
 use super::session::XSession;
-use super::ewmh::Ewmh;
 use super::state::WmStateSnapshot;
 use super::{Error, Result, RustConnection};
 
@@ -51,10 +51,7 @@ pub enum WmKind {
     Xfwm4,
 
     /// Custom WM with explicit binary and args
-    Custom {
-        binary: PathBuf,
-        args: Vec<String>,
-    },
+    Custom { binary: PathBuf, args: Vec<String> },
 }
 
 impl WmKind {
@@ -170,12 +167,14 @@ impl WmSession {
             if owner != 0 {
                 // WM has claimed the selection - verify it's responsive
                 // by checking _NET_SUPPORTING_WM_CHECK
-                let supporting_atom = self.conn
+                let supporting_atom = self
+                    .conn
                     .intern_atom(false, b"_NET_SUPPORTING_WM_CHECK")?
                     .reply()?
                     .atom;
 
-                let reply = self.conn
+                let reply = self
+                    .conn
                     .get_property(false, self.root, supporting_atom, AtomEnum::WINDOW, 0, 1)?
                     .reply()?;
 
@@ -286,10 +285,12 @@ impl WmSessionBuilder {
 
         // Find the binary
         let binary = match &kind {
-            WmKind::Howm => find_binary("howm")
-                .ok_or_else(|| Error::WmNotFound("howm".to_string()))?,
-            WmKind::Xfwm4 => find_binary("xfwm4")
-                .ok_or_else(|| Error::WmNotFound("xfwm4".to_string()))?,
+            WmKind::Howm => {
+                find_binary("howm").ok_or_else(|| Error::WmNotFound("howm".to_string()))?
+            }
+            WmKind::Xfwm4 => {
+                find_binary("xfwm4").ok_or_else(|| Error::WmNotFound("xfwm4".to_string()))?
+            }
             WmKind::Custom { binary, .. } => binary.to_string_lossy().into_owned(),
         };
 

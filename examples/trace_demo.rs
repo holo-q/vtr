@@ -47,7 +47,11 @@ fn authenticate() {
 
     vtr::boundary!("auth", "verify_credentials");
 
-    vtr::decision!("auth_method", condition = "has_cookie", chose = "cookie_auth");
+    vtr::decision!(
+        "auth_method",
+        condition = "has_cookie",
+        chose = "cookie_auth"
+    );
 
     // Simulate reading auth file
     vtr::effect!("io", "read", path = "~/.Xauthority");

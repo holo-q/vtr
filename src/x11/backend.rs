@@ -68,12 +68,7 @@ impl Backend {
     /// Build command arguments for this backend
     ///
     /// Returns the Command ready to spawn (without display arg - caller adds that)
-    pub(crate) fn build_command(
-        self,
-        display_num: u32,
-        width: u32,
-        height: u32,
-    ) -> Command {
+    pub(crate) fn build_command(self, display_num: u32, width: u32, height: u32) -> Command {
         let display_str = format!(":{}", display_num);
 
         match self {

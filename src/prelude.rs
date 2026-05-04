@@ -17,52 +17,35 @@
 //! ```
 
 // Core types - verifier and tracer abstractions
-pub use crate::core::{
-    VerifyResult,
-    TraceEvent,
-};
+pub use crate::core::{TraceEvent, VerifyResult};
 
 // Signals - multi-dimensional reward signals
 pub use crate::signals::{
-    Direction,
-    RewardSignal,
-    BinarySignal,
-    ScalarSignal,
-    VectorSignal,
-    GradientSignal,
+    BinarySignal, Direction, GradientSignal, RewardSignal, ScalarSignal, VectorSignal,
 };
 
 // Test harness - #[vtr::test] support and context
 pub use crate::harness::{
-    VtrTestCase,
-    VtrTestResult,
-    VtrContext,
-    VtrReport,
-    emit_signal,
-    with_context,
+    emit_signal, with_context, VtrContext, VtrReport, VtrTestCase, VtrTestResult,
 };
 
 // Collector API - ergonomic test result collection
-pub use crate::{
-    TestResult,
-    TestCollector,
-    TestResults,
-};
+pub use crate::{TestCollector, TestResult, TestResults};
 
 // Tracing - execution trace types and utilities
 pub use crate::trace::{
-    TraceKind,
     current_depth,
-    DepthGuard,
-    VtrFormat,
-    VtrLayer,
-    RingBuffer,
-    TraceSnapshot,
+    current_trace_id,
+    generate_trace_id,
     // Correlation - trace IDs for cross-boundary tracking
     with_trace_id,
-    generate_trace_id,
-    current_trace_id,
     CorrelationId,
+    DepthGuard,
+    RingBuffer,
+    TraceKind,
+    TraceSnapshot,
+    VtrFormat,
+    VtrLayer,
 };
 
 // Re-export the test attribute macro

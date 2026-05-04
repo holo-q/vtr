@@ -44,11 +44,11 @@ use std::fmt::Write as FmtWrite;
 use std::io::Write;
 use std::sync::Mutex;
 use std::time::{Duration, Instant};
-use tracing::{Event, Subscriber};
 use tracing::field::{Field, Visit};
+use tracing::{Event, Subscriber};
 use tracing_subscriber::layer::Context;
-use tracing_subscriber::Layer;
 use tracing_subscriber::registry::LookupSpan;
+use tracing_subscriber::Layer;
 
 /// Maximum time to hold a pending entry before auto-flushing (100ms)
 /// This prevents log entries from appearing "late"
@@ -57,15 +57,15 @@ const FLUSH_TIMEOUT: Duration = Duration::from_millis(100);
 /// VTR semantic markers and their kind names
 /// Used for compaction key extraction and marker splitting
 const VTR_MARKERS: &[(&str, &str)] = &[
-    ("┃", "boundary"),   // External domain crossing
-    ("!", "effect"),     // Side effect
-    ("●", "checkpoint"), // Milestone reached
-    ("◆", "state"),      // State machine transition
-    ("?", "decision"),   // Branch point
-    ("→", "scope_enter"),// Scope entry
-    ("←", "scope_exit"), // Scope exit
-    ("✗", "error"),      // Error occurred
-    ("┊", "enter"),      // Legacy enter marker
+    ("┃", "boundary"),    // External domain crossing
+    ("!", "effect"),      // Side effect
+    ("●", "checkpoint"),  // Milestone reached
+    ("◆", "state"),       // State machine transition
+    ("?", "decision"),    // Branch point
+    ("→", "scope_enter"), // Scope entry
+    ("←", "scope_exit"),  // Scope exit
+    ("✗", "error"),       // Error occurred
+    ("┊", "enter"),       // Legacy enter marker
 ];
 
 /// Compacting stderr layer that consolidates consecutive duplicate log entries.
@@ -194,7 +194,10 @@ impl CompactingStderrLayer {
 
         // 2. Context column (if configured)
         if self.context_field.is_some() {
-            let ctx_str = entry.context.as_deref().unwrap_or(&self.context_placeholder);
+            let ctx_str = entry
+                .context
+                .as_deref()
+                .unwrap_or(&self.context_placeholder);
             // Truncate or pad to fixed width
             let display: String = if ctx_str.len() > self.context_width {
                 ctx_str.chars().take(self.context_width).collect()
@@ -240,7 +243,11 @@ impl CompactingStderrLayer {
     /// Format an event, returning components separately for compaction
     ///
     /// Returns (location_prefix, context, depth, marker, message)
-    fn format_event_parts<S>(&self, event: &Event<'_>, ctx: &Context<'_, S>) -> (String, Option<String>, u32, Option<String>, String)
+    fn format_event_parts<S>(
+        &self,
+        event: &Event<'_>,
+        ctx: &Context<'_, S>,
+    ) -> (String, Option<String>, u32, Option<String>, String)
     where
         S: Subscriber + for<'a> LookupSpan<'a>,
     {
@@ -250,7 +257,8 @@ impl CompactingStderrLayer {
 
         // 1. Location (file:function:line) - fixed width
         let mut location_prefix = String::new();
-        let span_name = ctx.event_scope(event)
+        let span_name = ctx
+            .event_scope(event)
             .and_then(|scope| scope.into_iter().next())
             .map(|span| span.name());
 
@@ -314,7 +322,12 @@ impl<S> Layer<S> for CompactingStderrLayer
 where
     S: Subscriber + for<'a> LookupSpan<'a>,
 {
-    fn on_new_span(&self, attrs: &tracing::span::Attributes<'_>, id: &tracing::span::Id, ctx: Context<'_, S>) {
+    fn on_new_span(
+        &self,
+        attrs: &tracing::span::Attributes<'_>,
+        id: &tracing::span::Id,
+        ctx: Context<'_, S>,
+    ) {
         // Record span fields for context extraction
         if self.context_field.is_some() {
             if let Some(span) = ctx.span(id) {
@@ -325,7 +338,12 @@ where
         }
     }
 
-    fn on_record(&self, id: &tracing::span::Id, values: &tracing::span::Record<'_>, ctx: Context<'_, S>) {
+    fn on_record(
+        &self,
+        id: &tracing::span::Id,
+        values: &tracing::span::Record<'_>,
+        ctx: Context<'_, S>,
+    ) {
         // Update recorded fields when span records new values
         if self.context_field.is_some() {
             if let Some(span) = ctx.span(id) {
@@ -349,10 +367,15 @@ where
         event.record(&mut msg_visitor);
         let vtr_kind = extract_vtr_kind(metadata.target(), msg_visitor.raw_message());
 
-        let key = CompactionKey { file, line, vtr_kind };
+        let key = CompactionKey {
+            file,
+            line,
+            vtr_kind,
+        };
 
         // Format the event into parts (marker extracted separately for count positioning)
-        let (location_prefix, context, depth, marker, message) = self.format_event_parts(event, &ctx);
+        let (location_prefix, context, depth, marker, message) =
+            self.format_event_parts(event, &ctx);
 
         let mut buffer = self.buffer.lock().unwrap();
 
@@ -544,7 +567,9 @@ struct MessageVisitor {
 
 impl MessageVisitor {
     fn new() -> Self {
-        Self { message: String::new() }
+        Self {
+            message: String::new(),
+        }
     }
 
     fn raw_message(&self) -> &str {
@@ -594,11 +619,12 @@ impl VtrMessageVisitor {
             if message.starts_with(marker) {
                 // Extract marker + trailing space
                 let marker_len = marker.len();
-                let rest_start = if message.len() > marker_len && message.as_bytes()[marker_len] == b' ' {
-                    marker_len + 1
-                } else {
-                    marker_len
-                };
+                let rest_start =
+                    if message.len() > marker_len && message.as_bytes()[marker_len] == b' ' {
+                        marker_len + 1
+                    } else {
+                        marker_len
+                    };
 
                 let marker_part = format!("{} ", marker);
                 let content = message[rest_start..].to_string();
@@ -625,10 +651,20 @@ impl VtrMessageVisitor {
 
     fn should_skip_field(name: &str) -> bool {
         // Skip VTR internal fields (mirrors vtr/format.rs VTR_INTERNAL_FIELDS)
-        matches!(name,
-            "vtr_kind" | "system" | "operation" | "effect_type" |
-            "from" | "to" | "machine" | "name" | "condition" |
-            "chose" | "scope" | "duration_ms"
+        matches!(
+            name,
+            "vtr_kind"
+                | "system"
+                | "operation"
+                | "effect_type"
+                | "from"
+                | "to"
+                | "machine"
+                | "name"
+                | "condition"
+                | "chose"
+                | "scope"
+                | "duration_ms"
         )
     }
 }
@@ -648,7 +684,12 @@ impl Visit for VtrMessageVisitor {
             }
             if self.color {
                 // Cyan field name, green value
-                let _ = write!(self.fields, "\x1b[36m{}\x1b[0m=\"\x1b[32m{}\x1b[0m\"", field.name(), value);
+                let _ = write!(
+                    self.fields,
+                    "\x1b[36m{}\x1b[0m=\"\x1b[32m{}\x1b[0m\"",
+                    field.name(),
+                    value
+                );
             } else {
                 let _ = write!(self.fields, "{}=\"{}\"", field.name(), value);
             }
@@ -669,7 +710,12 @@ impl Visit for VtrMessageVisitor {
                 self.fields.push(' ');
             }
             if self.color {
-                let _ = write!(self.fields, "\x1b[36m{}\x1b[0m=\"\x1b[32m{}\x1b[0m\"", field.name(), value);
+                let _ = write!(
+                    self.fields,
+                    "\x1b[36m{}\x1b[0m=\"\x1b[32m{}\x1b[0m\"",
+                    field.name(),
+                    value
+                );
             } else {
                 let _ = write!(self.fields, "{}=\"{}\"", field.name(), value);
             }
@@ -684,7 +730,12 @@ impl Visit for VtrMessageVisitor {
                 self.fields.push(' ');
             }
             if self.color {
-                let _ = write!(self.fields, "\x1b[36m{}\x1b[0m=\x1b[33m{}\x1b[0m", field.name(), value);
+                let _ = write!(
+                    self.fields,
+                    "\x1b[36m{}\x1b[0m=\x1b[33m{}\x1b[0m",
+                    field.name(),
+                    value
+                );
             } else {
                 let _ = write!(self.fields, "{}={}", field.name(), value);
             }
@@ -699,7 +750,12 @@ impl Visit for VtrMessageVisitor {
                 self.fields.push(' ');
             }
             if self.color {
-                let _ = write!(self.fields, "\x1b[36m{}\x1b[0m=\x1b[33m{}\x1b[0m", field.name(), value);
+                let _ = write!(
+                    self.fields,
+                    "\x1b[36m{}\x1b[0m=\x1b[33m{}\x1b[0m",
+                    field.name(),
+                    value
+                );
             } else {
                 let _ = write!(self.fields, "{}={}", field.name(), value);
             }
@@ -714,7 +770,12 @@ impl Visit for VtrMessageVisitor {
                 self.fields.push(' ');
             }
             if self.color {
-                let _ = write!(self.fields, "\x1b[36m{}\x1b[0m=\x1b[33m{:.2}\x1b[0m", field.name(), value);
+                let _ = write!(
+                    self.fields,
+                    "\x1b[36m{}\x1b[0m=\x1b[33m{:.2}\x1b[0m",
+                    field.name(),
+                    value
+                );
             } else {
                 let _ = write!(self.fields, "{}={:.2}", field.name(), value);
             }
@@ -730,7 +791,13 @@ impl Visit for VtrMessageVisitor {
             }
             if self.color {
                 let color = if value { "32" } else { "31" }; // green/red
-                let _ = write!(self.fields, "\x1b[36m{}\x1b[0m=\x1b[{}m{}\x1b[0m", field.name(), color, value);
+                let _ = write!(
+                    self.fields,
+                    "\x1b[36m{}\x1b[0m=\x1b[{}m{}\x1b[0m",
+                    field.name(),
+                    color,
+                    value
+                );
             } else {
                 let _ = write!(self.fields, "{}={}", field.name(), value);
             }
@@ -745,7 +812,12 @@ impl Visit for VtrMessageVisitor {
                 self.fields.push(' ');
             }
             if self.color {
-                let _ = write!(self.fields, "\x1b[36m{}\x1b[0m=\"\x1b[31;1m{}\x1b[0m\"", field.name(), value);
+                let _ = write!(
+                    self.fields,
+                    "\x1b[36m{}\x1b[0m=\"\x1b[31;1m{}\x1b[0m\"",
+                    field.name(),
+                    value
+                );
             } else {
                 let _ = write!(self.fields, "{}=\"{}\"", field.name(), value);
             }
@@ -777,23 +849,28 @@ impl RecordedFields {
 
 impl Visit for RecordedFields {
     fn record_debug(&mut self, field: &Field, value: &dyn std::fmt::Debug) {
-        self.fields.insert(field.name().to_string(), format!("{:?}", value));
+        self.fields
+            .insert(field.name().to_string(), format!("{:?}", value));
     }
 
     fn record_str(&mut self, field: &Field, value: &str) {
-        self.fields.insert(field.name().to_string(), value.to_string());
+        self.fields
+            .insert(field.name().to_string(), value.to_string());
     }
 
     fn record_i64(&mut self, field: &Field, value: i64) {
-        self.fields.insert(field.name().to_string(), value.to_string());
+        self.fields
+            .insert(field.name().to_string(), value.to_string());
     }
 
     fn record_u64(&mut self, field: &Field, value: u64) {
-        self.fields.insert(field.name().to_string(), value.to_string());
+        self.fields
+            .insert(field.name().to_string(), value.to_string());
     }
 
     fn record_bool(&mut self, field: &Field, value: bool) {
-        self.fields.insert(field.name().to_string(), value.to_string());
+        self.fields
+            .insert(field.name().to_string(), value.to_string());
     }
 }
 

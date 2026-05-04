@@ -3,9 +3,9 @@
 //! The verifier runs tests, collects signals, and produces a structured result
 //! that feeds into the reward function and prompt generation.
 
-use std::time::Duration;
-use crate::signals::{BinarySignal, ScalarSignal, VectorSignal};
 use super::tracer::TraceEvent;
+use crate::signals::{BinarySignal, ScalarSignal, VectorSignal};
+use std::time::Duration;
 
 /// Result of running a verification
 ///
@@ -103,7 +103,10 @@ impl VerifyResult {
 
     /// Get all trace events in a specific category
     pub fn traces_in_category(&self, category: &str) -> Vec<&TraceEvent> {
-        self.traces.iter().filter(|t| t.category == category).collect()
+        self.traces
+            .iter()
+            .filter(|t| t.category == category)
+            .collect()
     }
 }
 

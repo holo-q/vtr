@@ -31,9 +31,9 @@
 //! results.assert_all_passed();
 //! ```
 
-use std::time::{Duration, Instant};
+use crate::core::{TraceEvent, VerifyResult};
 use crate::signals::{BinarySignal, ScalarSignal};
-use crate::core::{VerifyResult, TraceEvent};
+use std::time::{Duration, Instant};
 
 /// A single test result (legacy compatibility + new rewards)
 ///
@@ -183,7 +183,12 @@ impl TestCollector {
     /// Traces are breadcrumbs that help understand what happened during tests.
     /// They're especially valuable for debugging failures. The event is timestamped
     /// automatically with the current Instant.
-    pub fn trace(mut self, category: &'static str, name: &'static str, data: impl Into<String>) -> Self {
+    pub fn trace(
+        mut self,
+        category: &'static str,
+        name: &'static str,
+        data: impl Into<String>,
+    ) -> Self {
         self.traces.push(TraceEvent::new(category, name, data));
         self
     }
@@ -261,12 +266,20 @@ impl TestResults {
     /// Aggregates all metrics and traces into a single result.
     pub fn to_verify_result(&self) -> VerifyResult {
         let binary = if self.all_passed() {
-            BinarySignal::pass("suite", format!("{}/{} passed", self.passed_count(), self.total_count()))
+            BinarySignal::pass(
+                "suite",
+                format!("{}/{} passed", self.passed_count(), self.total_count()),
+            )
         } else {
-            BinarySignal::fail("suite", format!("{}/{} passed", self.passed_count(), self.total_count()))
+            BinarySignal::fail(
+                "suite",
+                format!("{}/{} passed", self.passed_count(), self.total_count()),
+            )
         };
 
-        let scalars: Vec<ScalarSignal> = self.results.iter()
+        let scalars: Vec<ScalarSignal> = self
+            .results
+            .iter()
             .flat_map(|r| r.metrics.clone())
             .collect();
 

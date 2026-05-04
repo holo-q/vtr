@@ -1,6 +1,6 @@
-use std::time::Duration;
 use crate::signals::ScalarSignal;
 use crate::trace::TraceSnapshot;
+use std::time::Duration;
 
 /// A registered VTR test case
 ///

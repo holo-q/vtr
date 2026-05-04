@@ -40,11 +40,11 @@
 //!     .init();
 //! ```
 
-use std::fmt;
 use nu_ansi_term::Color;
+use std::fmt;
 use tracing::{Event, Subscriber};
-use tracing_subscriber::fmt::{FmtContext, FormatEvent, FormatFields};
 use tracing_subscriber::fmt::format::Writer;
+use tracing_subscriber::fmt::{FmtContext, FormatEvent, FormatFields};
 use tracing_subscriber::registry::LookupSpan;
 
 use super::kind::TraceKind;
@@ -170,7 +170,8 @@ where
         // This comes before indentation so all locations align in a column
         if self.show_location {
             // Get the innermost span name (usually the function name from #[instrument])
-            let span_name = ctx.event_scope()
+            let span_name = ctx
+                .event_scope()
                 .and_then(|scope| scope.into_iter().next())
                 .map(|span| span.name());
 
@@ -254,7 +255,8 @@ fn truncate_value(s: &str) -> std::borrow::Cow<'_, str> {
     }
 
     // Find safe UTF-8 boundaries
-    let head_end = s.char_indices()
+    let head_end = s
+        .char_indices()
         .take_while(|(i, _)| *i < ELLIPSIS_HEAD)
         .last()
         .map(|(i, c)| i + c.len_utf8())
@@ -267,29 +269,25 @@ fn truncate_value(s: &str) -> std::borrow::Cow<'_, str> {
         .map(|(i, _)| tail_start + i)
         .unwrap_or(tail_start);
 
-    std::borrow::Cow::Owned(format!(
-        "{} [..] {}",
-        &s[..head_end],
-        &s[tail_start..]
-    ))
+    std::borrow::Cow::Owned(format!("{} [..] {}", &s[..head_end], &s[tail_start..]))
 }
 
 /// VTR internal fields to filter from output.
 /// These are emitted by semantic macros (boundary!, state!, effect!, etc.)
 /// but duplicate information already present in the message itself.
 const VTR_INTERNAL_FIELDS: &[&str] = &[
-    "vtr_kind",     // Event type marker (already shown as semantic symbol)
-    "system",       // From boundary! - already in message "system::operation"
-    "operation",    // From boundary!/effect! - already in message
-    "effect_type",  // From effect! - already in message "! type::operation"
-    "from",         // From state! - already in message "from -> to"
-    "to",           // From state! - already in message
-    "machine",      // From state! - state machine name
-    "name",         // From checkpoint!/decision! - already in message
-    "condition",    // From decision! - already in message
-    "chose",        // From decision! - already in message
-    "scope",        // From scope! - already in message
-    "duration_ms",  // From scope! - already in message
+    "vtr_kind",    // Event type marker (already shown as semantic symbol)
+    "system",      // From boundary! - already in message "system::operation"
+    "operation",   // From boundary!/effect! - already in message
+    "effect_type", // From effect! - already in message "! type::operation"
+    "from",        // From state! - already in message "from -> to"
+    "to",          // From state! - already in message
+    "machine",     // From state! - state machine name
+    "name",        // From checkpoint!/decision! - already in message
+    "condition",   // From decision! - already in message
+    "chose",       // From decision! - already in message
+    "scope",       // From scope! - already in message
+    "duration_ms", // From scope! - already in message
 ];
 
 /// Check if a field name is a VTR internal field that should be filtered
@@ -459,7 +457,11 @@ impl<'a, 'w> tracing::field::Visit for SyntaxHighlightVisitor<'a, 'w> {
         });
     }
 
-    fn record_error(&mut self, field: &tracing::field::Field, value: &(dyn std::error::Error + 'static)) {
+    fn record_error(
+        &mut self,
+        field: &tracing::field::Field,
+        value: &(dyn std::error::Error + 'static),
+    ) {
         let _ = self.write_field(field.name(), |w, color| {
             if color {
                 write!(w, "{}", Color::Red.bold().paint(value.to_string()))
@@ -673,8 +675,7 @@ mod tests {
     #[test]
     fn journald_format() {
         // For journald, disable timestamp (journald adds its own)
-        let fmt = VtrFormat::new()
-            .with_timestamp(false);
+        let fmt = VtrFormat::new().with_timestamp(false);
 
         assert!(fmt.color);
         assert!(fmt.show_location);

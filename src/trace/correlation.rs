@@ -125,7 +125,9 @@ where
         if let Some(registry) = dispatch.downcast_ref::<tracing_subscriber::Registry>() {
             use tracing_subscriber::registry::LookupSpan;
             if let Some(span_ref) = registry.span(id_ref) {
-                span_ref.extensions_mut().insert(CorrelationId(id.to_string()));
+                span_ref
+                    .extensions_mut()
+                    .insert(CorrelationId(id.to_string()));
             }
         }
     });

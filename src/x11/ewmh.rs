@@ -67,7 +67,10 @@ impl<'a> Ewmh<'a> {
             return Ok(None);
         }
 
-        let window = reply.value32().and_then(|mut iter| iter.next()).unwrap_or(0);
+        let window = reply
+            .value32()
+            .and_then(|mut iter| iter.next())
+            .unwrap_or(0);
 
         if window == 0 {
             Ok(None)
@@ -125,7 +128,10 @@ impl<'a> Ewmh<'a> {
             .get_property(false, self.root, atom, AtomEnum::CARDINAL, 0, 1)?
             .reply()?;
 
-        Ok(reply.value32().and_then(|mut iter| iter.next()).unwrap_or(0))
+        Ok(reply
+            .value32()
+            .and_then(|mut iter| iter.next())
+            .unwrap_or(0))
     }
 
     /// Get number of desktops (_NET_NUMBER_OF_DESKTOPS)
@@ -137,14 +143,21 @@ impl<'a> Ewmh<'a> {
             .get_property(false, self.root, atom, AtomEnum::CARDINAL, 0, 1)?
             .reply()?;
 
-        Ok(reply.value32().and_then(|mut iter| iter.next()).unwrap_or(1))
+        Ok(reply
+            .value32()
+            .and_then(|mut iter| iter.next())
+            .unwrap_or(1))
     }
 
     /// Get workarea (_NET_WORKAREA)
     ///
     /// Returns (x, y, width, height) of the usable screen area.
     /// This is the screen area minus struts (panels, docks).
-    pub fn get_workarea(&self, screen_width: u32, screen_height: u32) -> Result<(i32, i32, u32, u32)> {
+    pub fn get_workarea(
+        &self,
+        screen_width: u32,
+        screen_height: u32,
+    ) -> Result<(i32, i32, u32, u32)> {
         let atom = self.intern_atom(b"_NET_WORKAREA")?;
 
         let reply = self

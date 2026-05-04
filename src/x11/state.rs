@@ -100,7 +100,10 @@ impl WmStateSnapshot {
 
         // Get screen info
         let screen = &conn.setup().roots[0];
-        let screen_size = (screen.width_in_pixels as u32, screen.height_in_pixels as u32);
+        let screen_size = (
+            screen.width_in_pixels as u32,
+            screen.height_in_pixels as u32,
+        );
 
         // Intern atoms we'll need
         let atoms = Atoms::intern(conn)?;
@@ -150,16 +153,16 @@ impl WmStateSnapshot {
 
     /// Get the topmost window in stacking order
     pub fn top_window(&self) -> Option<&WindowState> {
-        self.stacking_order.last().and_then(|id| self.get_window(*id))
+        self.stacking_order
+            .last()
+            .and_then(|id| self.get_window(*id))
     }
 
     /// Get windows on a specific desktop
     pub fn windows_on_desktop(&self, desktop: u32) -> Vec<&WindowState> {
         self.windows
             .iter()
-            .filter(|w| {
-                w.desktop == Some(desktop) || w.desktop == Some(0xFFFFFFFF)
-            })
+            .filter(|w| w.desktop == Some(desktop) || w.desktop == Some(0xFFFFFFFF))
             .collect()
     }
 
@@ -190,8 +193,7 @@ impl WindowState {
 
     /// Check if this window is sticky (on all desktops)
     pub fn is_sticky(&self) -> bool {
-        self.desktop == Some(0xFFFFFFFF)
-            || self.states.iter().any(|s| s.contains("STICKY"))
+        self.desktop == Some(0xFFFFFFFF) || self.states.iter().any(|s| s.contains("STICKY"))
     }
 
     /// Get content area (geometry minus frame extents)
@@ -269,7 +271,10 @@ fn get_active_window(conn: &RustConnection, root: Window, atoms: &Atoms) -> Resu
         return Ok(None);
     }
 
-    let window = reply.value32().and_then(|mut iter| iter.next()).unwrap_or(0);
+    let window = reply
+        .value32()
+        .and_then(|mut iter| iter.next())
+        .unwrap_or(0);
     if window == 0 {
         Ok(None)
     } else {
@@ -279,42 +284,82 @@ fn get_active_window(conn: &RustConnection, root: Window, atoms: &Atoms) -> Resu
 
 fn get_stacking_order(conn: &RustConnection, root: Window, atoms: &Atoms) -> Result<Vec<Window>> {
     let reply = conn
-        .get_property(false, root, atoms.net_client_list_stacking, AtomEnum::WINDOW, 0, 1024)?
+        .get_property(
+            false,
+            root,
+            atoms.net_client_list_stacking,
+            AtomEnum::WINDOW,
+            0,
+            1024,
+        )?
         .reply()?;
 
     if reply.value.is_empty() {
         return Ok(vec![]);
     }
 
-    Ok(reply.value32().map(|iter| iter.collect()).unwrap_or_default())
+    Ok(reply
+        .value32()
+        .map(|iter| iter.collect())
+        .unwrap_or_default())
 }
 
 fn get_client_list(conn: &RustConnection, root: Window, atoms: &Atoms) -> Result<Vec<Window>> {
     let reply = conn
-        .get_property(false, root, atoms.net_client_list, AtomEnum::WINDOW, 0, 1024)?
+        .get_property(
+            false,
+            root,
+            atoms.net_client_list,
+            AtomEnum::WINDOW,
+            0,
+            1024,
+        )?
         .reply()?;
 
     if reply.value.is_empty() {
         return Ok(vec![]);
     }
 
-    Ok(reply.value32().map(|iter| iter.collect()).unwrap_or_default())
+    Ok(reply
+        .value32()
+        .map(|iter| iter.collect())
+        .unwrap_or_default())
 }
 
 fn get_current_desktop(conn: &RustConnection, root: Window, atoms: &Atoms) -> Result<u32> {
     let reply = conn
-        .get_property(false, root, atoms.net_current_desktop, AtomEnum::CARDINAL, 0, 1)?
+        .get_property(
+            false,
+            root,
+            atoms.net_current_desktop,
+            AtomEnum::CARDINAL,
+            0,
+            1,
+        )?
         .reply()?;
 
-    Ok(reply.value32().and_then(|mut iter| iter.next()).unwrap_or(0))
+    Ok(reply
+        .value32()
+        .and_then(|mut iter| iter.next())
+        .unwrap_or(0))
 }
 
 fn get_num_desktops(conn: &RustConnection, root: Window, atoms: &Atoms) -> Result<u32> {
     let reply = conn
-        .get_property(false, root, atoms.net_number_of_desktops, AtomEnum::CARDINAL, 0, 1)?
+        .get_property(
+            false,
+            root,
+            atoms.net_number_of_desktops,
+            AtomEnum::CARDINAL,
+            0,
+            1,
+        )?
         .reply()?;
 
-    Ok(reply.value32().and_then(|mut iter| iter.next()).unwrap_or(1))
+    Ok(reply
+        .value32()
+        .and_then(|mut iter| iter.next())
+        .unwrap_or(1))
 }
 
 fn get_workarea(
@@ -331,7 +376,10 @@ fn get_workarea(
         return Ok((0, 0, screen_size.0, screen_size.1));
     }
 
-    let values: Vec<u32> = reply.value32().map(|iter| iter.collect()).unwrap_or_default();
+    let values: Vec<u32> = reply
+        .value32()
+        .map(|iter| iter.collect())
+        .unwrap_or_default();
 
     if values.len() >= 4 {
         Ok((values[0] as i32, values[1] as i32, values[2], values[3]))
@@ -398,7 +446,14 @@ fn capture_window_state(
 
 fn get_window_desktop(conn: &RustConnection, window: Window, atoms: &Atoms) -> Result<Option<u32>> {
     let reply = conn
-        .get_property(false, window, atoms.net_wm_desktop, AtomEnum::CARDINAL, 0, 1)?
+        .get_property(
+            false,
+            window,
+            atoms.net_wm_desktop,
+            AtomEnum::CARDINAL,
+            0,
+            1,
+        )?
         .reply()?;
 
     if reply.value.is_empty() {
@@ -417,7 +472,10 @@ fn get_window_states(conn: &RustConnection, window: Window, atoms: &Atoms) -> Re
         return Ok(vec![]);
     }
 
-    let atom_ids: Vec<Atom> = reply.value32().map(|iter| iter.collect()).unwrap_or_default();
+    let atom_ids: Vec<Atom> = reply
+        .value32()
+        .map(|iter| iter.collect())
+        .unwrap_or_default();
 
     // Resolve atom names
     let mut names = Vec::with_capacity(atom_ids.len());
@@ -432,7 +490,14 @@ fn get_window_states(conn: &RustConnection, window: Window, atoms: &Atoms) -> Re
 
 fn get_window_type(conn: &RustConnection, window: Window, atoms: &Atoms) -> Result<Option<String>> {
     let reply = conn
-        .get_property(false, window, atoms.net_wm_window_type, AtomEnum::ATOM, 0, 1)?
+        .get_property(
+            false,
+            window,
+            atoms.net_wm_window_type,
+            AtomEnum::ATOM,
+            0,
+            1,
+        )?
         .reply()?;
 
     if reply.value.is_empty() {
@@ -456,14 +521,24 @@ fn get_frame_extents(
     atoms: &Atoms,
 ) -> Result<Option<(u32, u32, u32, u32)>> {
     let reply = conn
-        .get_property(false, window, atoms.net_frame_extents, AtomEnum::CARDINAL, 0, 4)?
+        .get_property(
+            false,
+            window,
+            atoms.net_frame_extents,
+            AtomEnum::CARDINAL,
+            0,
+            4,
+        )?
         .reply()?;
 
     if reply.value.is_empty() {
         return Ok(None);
     }
 
-    let values: Vec<u32> = reply.value32().map(|iter| iter.collect()).unwrap_or_default();
+    let values: Vec<u32> = reply
+        .value32()
+        .map(|iter| iter.collect())
+        .unwrap_or_default();
 
     if values.len() >= 4 {
         Ok(Some((values[0], values[1], values[2], values[3])))
@@ -494,7 +569,11 @@ fn get_window_name(conn: &RustConnection, window: Window, atoms: &Atoms) -> Resu
     Ok(None)
 }
 
-fn get_window_class(conn: &RustConnection, window: Window, atoms: &Atoms) -> Result<Option<String>> {
+fn get_window_class(
+    conn: &RustConnection,
+    window: Window,
+    atoms: &Atoms,
+) -> Result<Option<String>> {
     let reply = conn
         .get_property(false, window, atoms.wm_class, AtomEnum::STRING, 0, 256)?
         .reply()?;

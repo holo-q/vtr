@@ -177,7 +177,8 @@ impl RewardSignal for VectorSignal {
             return 0.0;
         }
 
-        let weighted_sum: f64 = self.dimensions
+        let weighted_sum: f64 = self
+            .dimensions
             .iter()
             .map(|d| d.normalized() * d.weight)
             .sum();
@@ -228,13 +229,9 @@ mod tests {
     fn test_weighted_aggregation() {
         let sig = VectorSignal::new("balanced")
             .dimension(
-                Dimension::maximize("coverage", 80.0, 80.0)
-                    .with_weight(2.0) // Coverage weighted 2x
+                Dimension::maximize("coverage", 80.0, 80.0).with_weight(2.0), // Coverage weighted 2x
             )
-            .dimension(
-                Dimension::minimize("runtime_ms", 100.0, 100.0)
-                    .with_weight(1.0)
-            );
+            .dimension(Dimension::minimize("runtime_ms", 100.0, 100.0).with_weight(1.0));
 
         // Both dimensions at target, so normalized = 1.0 regardless of weights
         assert_eq!(sig.normalized(), 1.0);

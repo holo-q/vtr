@@ -34,14 +34,14 @@
 //! not on the hot path. Uses rayon for parallel processing and fxhash for fast hashing.
 
 use std::collections::HashSet;
-use std::hash::{Hash, Hasher};
 use std::fmt;
+use std::hash::{Hash, Hasher};
 
 use fxhash::FxHasher;
 use rayon::prelude::*;
 
-use super::layer::TraceSnapshot;
 use super::kind::TraceKind;
+use super::layer::TraceSnapshot;
 
 // ═══════════════════════════════════════════════════════════════════════════════
 // Core Types
@@ -205,12 +205,12 @@ fn hash_collapsed_structure<H: Hasher>(item: &CollapsedOutput, hasher: &mut H) {
         }
         CollapsedOutput::Block(block) => {
             1u8.hash(hasher); // Discriminant
-            // Recursively hash block structure
+                              // Recursively hash block structure
             block.structural_hash().hash(hasher);
         }
         CollapsedOutput::Collapsed { count: _, deltas } => {
             2u8.hash(hasher); // Discriminant
-            // Delta field names are part of structure
+                              // Delta field names are part of structure
             for delta in deltas {
                 delta.hash(hasher);
             }
@@ -519,7 +519,13 @@ impl CollapsedOutput {
                 let delta_style = Color::Yellow.bold();
 
                 if deltas.is_empty() {
-                    format!("{}{}[×{} more]{}", indent, dim.prefix(), count, dim.suffix())
+                    format!(
+                        "{}{}[×{} more]{}",
+                        indent,
+                        dim.prefix(),
+                        count,
+                        dim.suffix()
+                    )
                 } else {
                     format!(
                         "{}{}[×{} more, {}Δ{}{}]{}",

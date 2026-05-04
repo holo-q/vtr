@@ -201,8 +201,7 @@ impl CompactingJournaldLayer {
         // without iterating the entire journal
         fields.push(("VTR_SEQ", entry.vtr_seq.to_string()));
 
-        let field_refs: Vec<(&str, &str)> =
-            fields.iter().map(|(k, v)| (*k, v.as_str())).collect();
+        let field_refs: Vec<(&str, &str)> = fields.iter().map(|(k, v)| (*k, v.as_str())).collect();
 
         let _ = libsystemd::logging::journal_send(
             level_to_priority(entry.level),
@@ -410,11 +409,7 @@ where
         let target = event.metadata().target();
 
         // Extract file/line for compaction key
-        let file = event
-            .metadata()
-            .file()
-            .unwrap_or("unknown")
-            .to_string();
+        let file = event.metadata().file().unwrap_or("unknown").to_string();
         let line = event.metadata().line().unwrap_or(0);
 
         // Collect message and fields

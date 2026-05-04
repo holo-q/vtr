@@ -4,8 +4,8 @@
 //! that warrant pausing implementation to review architecture and approach.
 //! This prevents "code debt" accumulation from unchecked iteration.
 
+use super::templates::{builtin, PromptTemplate};
 use super::triggers::{Trigger, TriggerContext};
-use super::templates::{PromptTemplate, builtin};
 use std::collections::HashMap;
 
 /// Context for prompt generation
@@ -98,9 +98,9 @@ impl MetaReviewPrompter {
     pub fn new() -> Self {
         Self {
             triggers: vec![
-	            Trigger::FilesChanged(5),
-	            Trigger::NewModuleCreated,
-	            Trigger::TestCountDoubled,
+                Trigger::FilesChanged(5),
+                Trigger::NewModuleCreated,
+                Trigger::TestCountDoubled,
             ],
             template: PromptTemplate::new(builtin::META_REVIEW),
         }
@@ -127,10 +127,7 @@ impl MetaReviewPrompter {
             files_changed: 0, // Would come from git diff in full implementation
             new_modules: 0,   // Would need tracking across invocations
             test_count: ctx.result.scalars.len(),
-            baseline_test_count: ctx.history
-                .first()
-                .map(|h| h.scalars.len())
-                .unwrap_or(0),
+            baseline_test_count: ctx.history.first().map(|h| h.scalars.len()).unwrap_or(0),
             plateau_count: self.calculate_plateau(&ctx.history),
             coverage: self.extract_coverage(ctx),
             memory_bytes: self.extract_memory(ctx),
@@ -149,7 +146,7 @@ impl MetaReviewPrompter {
         }
 
         let first_passed = history[0].passed;
-        let mut count = 1u32;  // Start at 1, counting the first element
+        let mut count = 1u32; // Start at 1, counting the first element
 
         for result in history.iter().skip(1) {
             if result.passed == first_passed {
@@ -167,7 +164,9 @@ impl MetaReviewPrompter {
     /// Looks for a scalar signal with "coverage" in the name.
     /// Returns 0.0 if not found.
     fn extract_coverage(&self, ctx: &PromptContext) -> f64 {
-        ctx.result.scalars.iter()
+        ctx.result
+            .scalars
+            .iter()
             .find(|s| s.name.to_lowercase().contains("coverage"))
             .map(|s| s.value)
             .unwrap_or(0.0)
@@ -177,7 +176,9 @@ impl MetaReviewPrompter {
     ///
     /// Looks for a scalar signal with "memory" or "bytes" in the name.
     fn extract_memory(&self, ctx: &PromptContext) -> usize {
-        ctx.result.scalars.iter()
+        ctx.result
+            .scalars
+            .iter()
             .find(|s| {
                 let name = s.name.to_lowercase();
                 name.contains("memory") || name.contains("bytes")
@@ -190,16 +191,23 @@ impl MetaReviewPrompter {
     ///
     /// Compares current complexity to baseline (first historical result).
     fn extract_complexity_delta(&self, ctx: &PromptContext) -> f64 {
-        let current_complexity = ctx.result.scalars.iter()
+        let current_complexity = ctx
+            .result
+            .scalars
+            .iter()
             .find(|s| s.name.to_lowercase().contains("complexity"))
             .map(|s| s.value)
             .unwrap_or(0.0);
 
-        let baseline_complexity = ctx.history
+        let baseline_complexity = ctx
+            .history
             .first()
-            .and_then(|h| h.scalars.iter()
-                .find(|s| s.name.to_lowercase().contains("complexity"))
-                .map(|s| s.value))
+            .and_then(|h| {
+                h.scalars
+                    .iter()
+                    .find(|s| s.name.to_lowercase().contains("complexity"))
+                    .map(|s| s.value)
+            })
             .unwrap_or(0.0);
 
         current_complexity - baseline_complexity
@@ -221,10 +229,22 @@ impl Prompter for MetaReviewPrompter {
             if trigger.is_triggered(&trigger_ctx) {
                 // Render template with context variables
                 let mut vars = HashMap::new();
-                vars.insert("files_changed".to_string(), trigger_ctx.files_changed.to_string());
-                vars.insert("new_modules".to_string(), trigger_ctx.new_modules.to_string());
-                vars.insert("coverage".to_string(), format!("{:.1}", trigger_ctx.coverage * 100.0));
-                vars.insert("plateau_count".to_string(), trigger_ctx.plateau_count.to_string());
+                vars.insert(
+                    "files_changed".to_string(),
+                    trigger_ctx.files_changed.to_string(),
+                );
+                vars.insert(
+                    "new_modules".to_string(),
+                    trigger_ctx.new_modules.to_string(),
+                );
+                vars.insert(
+                    "coverage".to_string(),
+                    format!("{:.1}", trigger_ctx.coverage * 100.0),
+                );
+                vars.insert(
+                    "plateau_count".to_string(),
+                    trigger_ctx.plateau_count.to_string(),
+                );
 
                 return Some(self.template.render(&vars));
             }
@@ -244,17 +264,35 @@ mod tests {
 
         // Minimal plateau - alternating pass/fail (only first counts)
         let history = vec![
-            VerifyResult { passed: false, scalars: vec![] },
-            VerifyResult { passed: true, scalars: vec![] },
-            VerifyResult { passed: false, scalars: vec![] },
+            VerifyResult {
+                passed: false,
+                scalars: vec![],
+            },
+            VerifyResult {
+                passed: true,
+                scalars: vec![],
+            },
+            VerifyResult {
+                passed: false,
+                scalars: vec![],
+            },
         ];
         assert_eq!(prompter.calculate_plateau(&history), 1);
 
         // Plateau of 3 - three consecutive passes
         let history = vec![
-            VerifyResult { passed: true, scalars: vec![] },
-            VerifyResult { passed: true, scalars: vec![] },
-            VerifyResult { passed: true, scalars: vec![] },
+            VerifyResult {
+                passed: true,
+                scalars: vec![],
+            },
+            VerifyResult {
+                passed: true,
+                scalars: vec![],
+            },
+            VerifyResult {
+                passed: true,
+                scalars: vec![],
+            },
         ];
         assert_eq!(prompter.calculate_plateau(&history), 3);
     }
@@ -266,8 +304,14 @@ mod tests {
             result: VerifyResult {
                 passed: true,
                 scalars: vec![
-                    ScalarSignal { name: "coverage".to_string(), value: 0.85 },
-                    ScalarSignal { name: "performance".to_string(), value: 100.0 },
+                    ScalarSignal {
+                        name: "coverage".to_string(),
+                        value: 0.85,
+                    },
+                    ScalarSignal {
+                        name: "performance".to_string(),
+                        value: 100.0,
+                    },
                 ],
             },
             history: vec![],
@@ -278,15 +322,27 @@ mod tests {
 
     #[test]
     fn test_trigger_on_plateau() {
-        let prompter = MetaReviewPrompter::new()
-            .with_trigger(Trigger::RewardPlateau { attempts: 3 });
+        let prompter =
+            MetaReviewPrompter::new().with_trigger(Trigger::RewardPlateau { attempts: 3 });
 
         let ctx = PromptContext {
-            result: VerifyResult { passed: false, scalars: vec![] },
+            result: VerifyResult {
+                passed: false,
+                scalars: vec![],
+            },
             history: vec![
-                VerifyResult { passed: false, scalars: vec![] },
-                VerifyResult { passed: false, scalars: vec![] },
-                VerifyResult { passed: false, scalars: vec![] },
+                VerifyResult {
+                    passed: false,
+                    scalars: vec![],
+                },
+                VerifyResult {
+                    passed: false,
+                    scalars: vec![],
+                },
+                VerifyResult {
+                    passed: false,
+                    scalars: vec![],
+                },
             ],
         };
 

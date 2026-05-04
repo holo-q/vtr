@@ -181,9 +181,7 @@ where
         }
     }
 
-    Err(last_error.unwrap_or_else(|| {
-        super::Error::StartupTimeout(timeout.as_millis() as u64)
-    }))
+    Err(last_error.unwrap_or_else(|| super::Error::StartupTimeout(timeout.as_millis() as u64)))
 }
 
 #[cfg(test)]

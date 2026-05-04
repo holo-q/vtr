@@ -2,8 +2,8 @@
 //!
 //! Run with: cargo run --example signal_macro_demo
 
-use vtr::harness::with_context;
 use std::time::Instant;
+use vtr::harness::with_context;
 
 fn main() {
     println!("=== VTR signal! Macro Demo ===\n");

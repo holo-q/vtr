@@ -65,7 +65,11 @@ impl RewardSignal for BinarySignal {
     }
 
     fn value(&self) -> f64 {
-        if self.passed { 1.0 } else { 0.0 }
+        if self.passed {
+            1.0
+        } else {
+            0.0
+        }
     }
 
     fn normalized(&self) -> f64 {

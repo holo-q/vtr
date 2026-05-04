@@ -36,12 +36,12 @@
 //! }
 //! ```
 
-mod never_done;
+mod adversarial;
 mod coverage;
 mod mutation;
-mod adversarial;
+mod never_done;
 
-pub use never_done::{NeverDone, Action, ActionKind};
+pub use adversarial::{AdversarialGenerator, EdgeCase, EdgeCaseKind};
 pub use coverage::{CoverageAnalyzer, CoverageGap, CoverageGapKind};
 pub use mutation::{MutationHint, MutationStrategy};
-pub use adversarial::{AdversarialGenerator, EdgeCase, EdgeCaseKind};
+pub use never_done::{Action, ActionKind, NeverDone};

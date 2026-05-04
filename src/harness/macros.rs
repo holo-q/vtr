@@ -55,65 +55,53 @@
 macro_rules! signal {
     // minimize direction: lower is better
     ($name:expr, $value:expr, target: $target:expr, minimize) => {
-        $crate::harness::emit_signal(
-            $crate::ScalarSignal::minimize($name, $value, $target)
-        )
+        $crate::harness::emit_signal($crate::ScalarSignal::minimize($name, $value, $target))
     };
 
     // maximize direction: higher is better
     ($name:expr, $value:expr, target: $target:expr, maximize) => {
-        $crate::harness::emit_signal(
-            $crate::ScalarSignal::maximize($name, $value, $target)
-        )
+        $crate::harness::emit_signal($crate::ScalarSignal::maximize($name, $value, $target))
     };
 
     // target direction: specific value is best (default)
     ($name:expr, $value:expr, target: $target:expr) => {
-        $crate::harness::emit_signal(
-            $crate::ScalarSignal::target($name, $value, $target)
-        )
+        $crate::harness::emit_signal($crate::ScalarSignal::target($name, $value, $target))
     };
 
     // with range and minimize
     // Note: range syntax requires parentheses around the range expression
     ($name:expr, $value:expr, range: ($min:expr, $max:expr), target: $target:expr, minimize) => {
-        $crate::harness::emit_signal(
-            $crate::ScalarSignal::with_range(
-                $name,
-                $value,
-                $min,
-                $max,
-                $target,
-                $crate::Direction::Minimize
-            )
-        )
+        $crate::harness::emit_signal($crate::ScalarSignal::with_range(
+            $name,
+            $value,
+            $min,
+            $max,
+            $target,
+            $crate::Direction::Minimize,
+        ))
     };
 
     // with range and maximize
     ($name:expr, $value:expr, range: ($min:expr, $max:expr), target: $target:expr, maximize) => {
-        $crate::harness::emit_signal(
-            $crate::ScalarSignal::with_range(
-                $name,
-                $value,
-                $min,
-                $max,
-                $target,
-                $crate::Direction::Maximize
-            )
-        )
+        $crate::harness::emit_signal($crate::ScalarSignal::with_range(
+            $name,
+            $value,
+            $min,
+            $max,
+            $target,
+            $crate::Direction::Maximize,
+        ))
     };
 
     // with range and target
     ($name:expr, $value:expr, range: ($min:expr, $max:expr), target: $target:expr) => {
-        $crate::harness::emit_signal(
-            $crate::ScalarSignal::with_range(
-                $name,
-                $value,
-                $min,
-                $max,
-                $target,
-                $crate::Direction::Target($target)
-            )
-        )
+        $crate::harness::emit_signal($crate::ScalarSignal::with_range(
+            $name,
+            $value,
+            $min,
+            $max,
+            $target,
+            $crate::Direction::Target($target),
+        ))
     };
 }

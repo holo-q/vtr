@@ -17,7 +17,9 @@ pub struct PromptTemplate {
 impl PromptTemplate {
     /// Create a new template from a string
     pub fn new(template: impl Into<String>) -> Self {
-        Self { template: template.into() }
+        Self {
+            template: template.into(),
+        }
     }
 
     /// Render template with variable substitution

@@ -126,7 +126,8 @@ impl NeverDone {
         // unintended changes, poor naming, or missed opportunities for refactoring.
         actions.push(Action {
             kind: ActionKind::Prompt,
-            message: "Review diff before commit. Does the code tell the story of its intent?".into(),
+            message: "Review diff before commit. Does the code tell the story of its intent?"
+                .into(),
             priority: 1,
         });
 
@@ -171,7 +172,8 @@ impl NeverDone {
                          • Boundary conditions (0, -1, MAX, MIN)\n  \
                          • Concurrent access patterns\n  \
                          • Malicious inputs (path traversal, injection, overflow)\n  \
-                         • Unicode edge cases (null bytes, zero-width, RTL)".into(),
+                         • Unicode edge cases (null bytes, zero-width, RTL)"
+                    .into(),
                 priority: 3,
             });
         }
@@ -205,7 +207,9 @@ impl NeverDone {
     /// Searches for a scalar named "coverage" (case-insensitive) and returns
     /// its normalized value (0.0 to 1.0). Returns 0.0 if not found.
     fn extract_coverage(&self, result: &VerifyResult) -> f64 {
-        result.scalars.iter()
+        result
+            .scalars
+            .iter()
             .find(|s| s.name.to_lowercase().contains("coverage"))
             .map(|s| {
                 use crate::signals::RewardSignal;

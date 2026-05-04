@@ -213,7 +213,8 @@ mod tests {
 
     #[test]
     fn on_plateau_prompter() {
-        let prompter = OnPlateauPrompter::new(3, "STUCK: {module} plateaued after {threshold} attempts");
+        let prompter =
+            OnPlateauPrompter::new(3, "STUCK: {module} plateaued after {threshold} attempts");
 
         let mut ctx = PromptContext::new(VerifyResult::fail("err"), "test::focus");
         ctx.history = vec![

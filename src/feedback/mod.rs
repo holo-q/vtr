@@ -24,10 +24,10 @@
 //! specific guidance. Templates can reference test results, history, and
 //! project-specific metadata.
 
-mod triggers;
-mod templates;
 mod prompter;
+mod templates;
+mod triggers;
 
-pub use triggers::{Trigger, TriggerContext};
-pub use templates::{PromptTemplate, render_template};
 pub use prompter::MetaReviewPrompter;
+pub use templates::{render_template, PromptTemplate};
+pub use triggers::{Trigger, TriggerContext};

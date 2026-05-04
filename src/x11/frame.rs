@@ -106,7 +106,8 @@ impl<'a> Frame<'a> {
         let client_geom = self.conn.get_geometry(client)?.reply()?;
 
         // Client position within frame gives us border and titlebar size
-        let client_in_frame = self.conn
+        let client_in_frame = self
+            .conn
             .translate_coordinates(client, frame, 0, 0)?
             .reply()?;
 
@@ -117,9 +118,13 @@ impl<'a> Frame<'a> {
             width: geom.width,
             height: geom.height,
             border_left: client_in_frame.dst_x as u16,
-            border_right: geom.width.saturating_sub(client_geom.width + client_in_frame.dst_x as u16),
+            border_right: geom
+                .width
+                .saturating_sub(client_geom.width + client_in_frame.dst_x as u16),
             titlebar_height: client_in_frame.dst_y as u16,
-            border_bottom: geom.height.saturating_sub(client_geom.height + client_in_frame.dst_y as u16),
+            border_bottom: geom
+                .height
+                .saturating_sub(client_geom.height + client_in_frame.dst_y as u16),
         }))
     }
 
@@ -134,7 +139,8 @@ impl<'a> Frame<'a> {
     ///
     /// Useful for clicking on specific parts of the client window.
     pub fn client_to_root(&self, client: Window, x: i16, y: i16) -> Result<(i16, i16)> {
-        let coords = self.conn
+        let coords = self
+            .conn
             .translate_coordinates(client, self.root, x, y)?
             .reply()?;
         Ok((coords.dst_x, coords.dst_y))

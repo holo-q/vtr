@@ -23,10 +23,7 @@ pub enum ProcessState {
     /// Process exited with status
     Exited(ExitStatus),
     /// Process exited with captured stderr
-    ExitedWithError {
-        status: ExitStatus,
-        stderr: String,
-    },
+    ExitedWithError { status: ExitStatus, stderr: String },
 }
 
 /// Managed test process

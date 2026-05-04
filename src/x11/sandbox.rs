@@ -335,7 +335,9 @@ mod tests {
     fn test_sandbox_config_write() {
         let sandbox = Sandbox::new("test-config").unwrap();
 
-        let path = sandbox.write_config("myapp/config.toml", "key = \"value\"").unwrap();
+        let path = sandbox
+            .write_config("myapp/config.toml", "key = \"value\"")
+            .unwrap();
         assert!(path.exists());
 
         let content = fs::read_to_string(&path).unwrap();

@@ -6,12 +6,12 @@
 //! - Trace excerpts on failure
 //! - NeverDone action suggestions
 
-use std::io::{self, Write};
-use nu_ansi_term::{Color, Style};
 use super::types::VtrTestResult;
+use crate::recurrence::{Action, ActionKind, NeverDone};
 use crate::signals::RewardSignal;
-use crate::recurrence::{NeverDone, Action, ActionKind};
 use crate::Direction;
+use nu_ansi_term::{Color, Style};
+use std::io::{self, Write};
 
 /// Aggregated VTR test report
 pub struct VtrReport {
@@ -46,14 +46,20 @@ impl VtrReport {
     /// Aggregates all signals across all tests. If no signals exist,
     /// falls back to simple pass/fail ratio.
     pub fn aggregate_score(&self) -> f64 {
-        let all_signals: Vec<_> = self.results.iter()
+        let all_signals: Vec<_> = self
+            .results
+            .iter()
             .flat_map(|(_, r)| r.signals.iter())
             .collect();
 
         if all_signals.is_empty() {
             // No signals - use pass/fail ratio
             let passed = self.results.iter().filter(|(_, r)| r.passed).count();
-            if self.results.is_empty() { 1.0 } else { passed as f64 / self.results.len() as f64 }
+            if self.results.is_empty() {
+                1.0
+            } else {
+                passed as f64 / self.results.len() as f64
+            }
         } else {
             // Average normalized signal values
             all_signals.iter().map(|s| s.normalized()).sum::<f64>() / all_signals.len() as f64
@@ -76,7 +82,11 @@ impl VtrReport {
         // Header
         writeln!(w)?;
         if use_color {
-            writeln!(w, "{}", Style::new().bold().paint("═══ VTR Test Report ═══"))?;
+            writeln!(
+                w,
+                "{}",
+                Style::new().bold().paint("═══ VTR Test Report ═══")
+            )?;
         } else {
             writeln!(w, "=== VTR Test Report ===")?;
         }
@@ -89,7 +99,15 @@ impl VtrReport {
         write!(w, "Tests: ")?;
         if use_color {
             write!(w, "{} passed", Color::Green.paint(passed.to_string()))?;
-            write!(w, ", {} failed", if failed > 0 { Color::Red.paint(failed.to_string()).to_string() } else { "0".to_string() })?;
+            write!(
+                w,
+                ", {} failed",
+                if failed > 0 {
+                    Color::Red.paint(failed.to_string()).to_string()
+                } else {
+                    "0".to_string()
+                }
+            )?;
         } else {
             write!(w, "{} passed, {} failed", passed, failed)?;
         }
@@ -119,7 +137,10 @@ impl VtrReport {
             }
         } else {
             if use_color {
-                Color::Red.bold().paint(format!("Status: FAILED ({} test failed)", failed)).to_string()
+                Color::Red
+                    .bold()
+                    .paint(format!("Status: FAILED ({} test failed)", failed))
+                    .to_string()
             } else {
                 format!("Status: FAILED ({} test failed)", failed)
             }
@@ -130,21 +151,40 @@ impl VtrReport {
     }
 
     fn write_results_table<W: Write>(&self, w: &mut W, use_color: bool) -> io::Result<()> {
-        writeln!(w, "┌─────────────────────────────────────────────────────────────────────┐")?;
-        writeln!(w, "│ Results                                                             │")?;
-        writeln!(w, "├─────────────────────────────────────────────────────────────────────┤")?;
+        writeln!(
+            w,
+            "┌─────────────────────────────────────────────────────────────────────┐"
+        )?;
+        writeln!(
+            w,
+            "│ Results                                                             │"
+        )?;
+        writeln!(
+            w,
+            "├─────────────────────────────────────────────────────────────────────┤"
+        )?;
 
         for (name, result) in &self.results {
             let status = if result.passed {
-                if use_color { Color::Green.paint("✓").to_string() } else { "✓".to_string() }
+                if use_color {
+                    Color::Green.paint("✓").to_string()
+                } else {
+                    "✓".to_string()
+                }
             } else {
-                if use_color { Color::Red.paint("✗").to_string() } else { "✗".to_string() }
+                if use_color {
+                    Color::Red.paint("✗").to_string()
+                } else {
+                    "✗".to_string()
+                }
             };
 
             let timing = format!("{}ms", result.duration.as_millis());
 
             // Format signals inline
-            let signals_str: String = result.signals.iter()
+            let signals_str: String = result
+                .signals
+                .iter()
                 .map(|s| {
                     let met = if s.target_met() { "✓" } else { "⚠" };
                     format!("{}={:.0}{}", s.name(), s.value(), met)
@@ -158,7 +198,9 @@ impl VtrReport {
                 String::new()
             };
 
-            writeln!(w, "│ {} {:<25} {:>6}   {:<20}{}│",
+            writeln!(
+                w,
+                "│ {} {:<25} {:>6}   {:<20}{}│",
                 status,
                 truncate(name, 25),
                 timing,
@@ -167,14 +209,19 @@ impl VtrReport {
             )?;
         }
 
-        writeln!(w, "└─────────────────────────────────────────────────────────────────────┘")?;
+        writeln!(
+            w,
+            "└─────────────────────────────────────────────────────────────────────┘"
+        )?;
         writeln!(w)?;
 
         Ok(())
     }
 
     fn write_signals_summary<W: Write>(&self, w: &mut W, use_color: bool) -> io::Result<()> {
-        let all_signals: Vec<_> = self.results.iter()
+        let all_signals: Vec<_> = self
+            .results
+            .iter()
             .flat_map(|(_, r)| r.signals.iter())
             .collect();
 
@@ -182,9 +229,18 @@ impl VtrReport {
             return Ok(());
         }
 
-        writeln!(w, "┌─────────────────────────────────────────────────────────────────────┐")?;
-        writeln!(w, "│ Signals                                                             │")?;
-        writeln!(w, "├─────────────────────────────────────────────────────────────────────┤")?;
+        writeln!(
+            w,
+            "┌─────────────────────────────────────────────────────────────────────┐"
+        )?;
+        writeln!(
+            w,
+            "│ Signals                                                             │"
+        )?;
+        writeln!(
+            w,
+            "├─────────────────────────────────────────────────────────────────────┤"
+        )?;
 
         for signal in &all_signals {
             let bar = progress_bar(signal.normalized(), 10);
@@ -195,34 +251,56 @@ impl VtrReport {
             };
 
             let met = if signal.target_met() {
-                if use_color { Color::Green.paint("✓").to_string() } else { "✓".to_string() }
+                if use_color {
+                    Color::Green.paint("✓").to_string()
+                } else {
+                    "✓".to_string()
+                }
             } else {
-                if use_color { Color::Yellow.paint("⚠").to_string() } else { "⚠".to_string() }
+                if use_color {
+                    Color::Yellow.paint("⚠").to_string()
+                } else {
+                    "⚠".to_string()
+                }
             };
 
-            writeln!(w, "│ {:<14} {:>6.0}  [{}] target={:<6.0} {:>10}  {} │",
+            writeln!(
+                w,
+                "│ {:<14} {:>6.0}  [{}] target={:<6.0} {:>10}  {} │",
                 signal.name(),
                 signal.value(),
                 bar,
                 match signal.direction() {
                     Direction::Target(t) => t,
-                    _ => signal.value() // Use value as reference for min/max display
+                    _ => signal.value(), // Use value as reference for min/max display
                 },
                 direction,
                 met
             )?;
         }
 
-        writeln!(w, "├─────────────────────────────────────────────────────────────────────┤")?;
-        writeln!(w, "│ Aggregate Score: {:.2}                                               │", self.aggregate_score())?;
-        writeln!(w, "└─────────────────────────────────────────────────────────────────────┘")?;
+        writeln!(
+            w,
+            "├─────────────────────────────────────────────────────────────────────┤"
+        )?;
+        writeln!(
+            w,
+            "│ Aggregate Score: {:.2}                                               │",
+            self.aggregate_score()
+        )?;
+        writeln!(
+            w,
+            "└─────────────────────────────────────────────────────────────────────┘"
+        )?;
         writeln!(w)?;
 
         Ok(())
     }
 
     fn write_traces<W: Write>(&self, w: &mut W, use_color: bool) -> io::Result<()> {
-        let failed_with_traces: Vec<_> = self.results.iter()
+        let failed_with_traces: Vec<_> = self
+            .results
+            .iter()
             .filter(|(_, r)| !r.passed && !r.traces.is_empty())
             .collect();
 
@@ -230,18 +308,34 @@ impl VtrReport {
             return Ok(());
         }
 
-        writeln!(w, "┌─────────────────────────────────────────────────────────────────────┐")?;
-        writeln!(w, "│ Trace (failed tests)                                                │")?;
-        writeln!(w, "├─────────────────────────────────────────────────────────────────────┤")?;
+        writeln!(
+            w,
+            "┌─────────────────────────────────────────────────────────────────────┐"
+        )?;
+        writeln!(
+            w,
+            "│ Trace (failed tests)                                                │"
+        )?;
+        writeln!(
+            w,
+            "├─────────────────────────────────────────────────────────────────────┤"
+        )?;
 
         for (name, result) in failed_with_traces {
-            writeln!(w, "│ {}:                                                               │", name)?;
+            writeln!(
+                w,
+                "│ {}:                                                               │",
+                name
+            )?;
             for trace in result.traces.iter().take(10) {
                 writeln!(w, "│   {}│", truncate(&trace.format_line(use_color), 60))?;
             }
         }
 
-        writeln!(w, "└─────────────────────────────────────────────────────────────────────┘")?;
+        writeln!(
+            w,
+            "└─────────────────────────────────────────────────────────────────────┘"
+        )?;
         writeln!(w)?;
 
         Ok(())
@@ -252,7 +346,9 @@ impl VtrReport {
         let _never_done = NeverDone::new();
 
         // Collect all signals
-        let all_signals: Vec<_> = self.results.iter()
+        let all_signals: Vec<_> = self
+            .results
+            .iter()
             .flat_map(|(_, r)| r.signals.clone())
             .collect();
 
@@ -264,7 +360,11 @@ impl VtrReport {
             if !result.passed {
                 actions.push(Action {
                     kind: ActionKind::Task,
-                    message: format!("Fix {}: {}", name, result.error.as_deref().unwrap_or("test failed")),
+                    message: format!(
+                        "Fix {}: {}",
+                        name,
+                        result.error.as_deref().unwrap_or("test failed")
+                    ),
                     priority: 1,
                 });
             }
@@ -274,9 +374,18 @@ impl VtrReport {
         for signal in &all_signals {
             if !signal.target_met() {
                 let suggestion = match signal.direction() {
-                    Direction::Minimize => format!("Optimize {}: {:.0} → {:.0}", signal.name(), signal.value(), 0.0),
-                    Direction::Maximize => format!("Improve {}: {:.0} → higher", signal.name(), signal.value()),
-                    Direction::Target(t) => format!("Adjust {}: {:.0} → {:.0}", signal.name(), signal.value(), t),
+                    Direction::Minimize => format!(
+                        "Optimize {}: {:.0} → {:.0}",
+                        signal.name(),
+                        signal.value(),
+                        0.0
+                    ),
+                    Direction::Maximize => {
+                        format!("Improve {}: {:.0} → higher", signal.name(), signal.value())
+                    }
+                    Direction::Target(t) => {
+                        format!("Adjust {}: {:.0} → {:.0}", signal.name(), signal.value(), t)
+                    }
                 };
                 actions.push(Action {
                     kind: ActionKind::Prompt,
@@ -299,9 +408,18 @@ impl VtrReport {
             return Ok(());
         }
 
-        writeln!(w, "┌─────────────────────────────────────────────────────────────────────┐")?;
-        writeln!(w, "│ Actions                                                             │")?;
-        writeln!(w, "├─────────────────────────────────────────────────────────────────────┤")?;
+        writeln!(
+            w,
+            "┌─────────────────────────────────────────────────────────────────────┐"
+        )?;
+        writeln!(
+            w,
+            "│ Actions                                                             │"
+        )?;
+        writeln!(
+            w,
+            "├─────────────────────────────────────────────────────────────────────┤"
+        )?;
 
         for action in actions.iter().take(5) {
             let icon = match action.kind {
@@ -313,7 +431,10 @@ impl VtrReport {
             writeln!(w, "│ {} {:<60}│", icon, truncate(&action.message, 60))?;
         }
 
-        writeln!(w, "└─────────────────────────────────────────────────────────────────────┘")?;
+        writeln!(
+            w,
+            "└─────────────────────────────────────────────────────────────────────┘"
+        )?;
 
         Ok(())
     }
@@ -379,20 +500,26 @@ mod tests {
     #[test]
     fn report_aggregate_with_pass_fail() {
         let mut report = VtrReport::new();
-        report.add_result("test1".to_string(), VtrTestResult {
-            passed: true,
-            duration: Duration::from_millis(10),
-            error: None,
-            signals: vec![],
-            traces: vec![],
-        });
-        report.add_result("test2".to_string(), VtrTestResult {
-            passed: false,
-            duration: Duration::from_millis(10),
-            error: Some("failed".to_string()),
-            signals: vec![],
-            traces: vec![],
-        });
+        report.add_result(
+            "test1".to_string(),
+            VtrTestResult {
+                passed: true,
+                duration: Duration::from_millis(10),
+                error: None,
+                signals: vec![],
+                traces: vec![],
+            },
+        );
+        report.add_result(
+            "test2".to_string(),
+            VtrTestResult {
+                passed: false,
+                duration: Duration::from_millis(10),
+                error: Some("failed".to_string()),
+                signals: vec![],
+                traces: vec![],
+            },
+        );
 
         assert_eq!(report.aggregate_score(), 0.5);
     }
@@ -404,21 +531,27 @@ mod tests {
         let signal1 = ScalarSignal::maximize("coverage", 0.8, 0.9);
         let signal2 = ScalarSignal::minimize("latency", 100.0, 50.0);
 
-        report.add_result("test1".to_string(), VtrTestResult {
-            passed: true,
-            duration: Duration::from_millis(10),
-            error: None,
-            signals: vec![signal1],
-            traces: vec![],
-        });
+        report.add_result(
+            "test1".to_string(),
+            VtrTestResult {
+                passed: true,
+                duration: Duration::from_millis(10),
+                error: None,
+                signals: vec![signal1],
+                traces: vec![],
+            },
+        );
 
-        report.add_result("test2".to_string(), VtrTestResult {
-            passed: true,
-            duration: Duration::from_millis(10),
-            error: None,
-            signals: vec![signal2],
-            traces: vec![],
-        });
+        report.add_result(
+            "test2".to_string(),
+            VtrTestResult {
+                passed: true,
+                duration: Duration::from_millis(10),
+                error: None,
+                signals: vec![signal2],
+                traces: vec![],
+            },
+        );
 
         // Average of normalized signals
         let score = report.aggregate_score();

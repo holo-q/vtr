@@ -3,8 +3,8 @@
 //! This test verifies that the harness types and context work correctly
 //! independently of the proc-macro implementation.
 
-use vtr::harness::{VtrTestResult, emit_signal, with_context};
-use vtr::signals::{ScalarSignal, RewardSignal};
+use vtr::harness::{emit_signal, with_context, VtrTestResult};
+use vtr::signals::{RewardSignal, ScalarSignal};
 
 #[test]
 fn context_collects_signals() {
@@ -28,8 +28,7 @@ fn context_collects_signals() {
 #[test]
 fn result_builders_work() {
     // Test passing result builder
-    let pass = VtrTestResult::pass()
-        .with_duration(std::time::Duration::from_millis(100));
+    let pass = VtrTestResult::pass().with_duration(std::time::Duration::from_millis(100));
 
     assert!(pass.passed, "Result should be passing");
     assert_eq!(pass.duration.as_millis(), 100);
@@ -51,12 +50,20 @@ fn report_calculates_score() {
     // All passing, no signals = 1.0
     report.add_result("test1".to_string(), VtrTestResult::pass());
     report.add_result("test2".to_string(), VtrTestResult::pass());
-    assert_eq!(report.aggregate_score(), 1.0, "All passing should score 1.0");
+    assert_eq!(
+        report.aggregate_score(),
+        1.0,
+        "All passing should score 1.0"
+    );
 
     // One failing test = 2/3 = 0.666...
     report.add_result("test3".to_string(), VtrTestResult::fail("oops"));
     let score = report.aggregate_score();
-    assert!((score - 0.666).abs() < 0.01, "Expected ~0.666, got {}", score);
+    assert!(
+        (score - 0.666).abs() < 0.01,
+        "Expected ~0.666, got {}",
+        score
+    );
 }
 
 #[test]
@@ -78,7 +85,11 @@ fn report_with_signals() {
 
     // Aggregate score should be based on signal normalization
     let score = report.aggregate_score();
-    assert!(score > 0.0 && score <= 1.0, "Score should be in [0,1], got {}", score);
+    assert!(
+        score > 0.0 && score <= 1.0,
+        "Score should be in [0,1], got {}",
+        score
+    );
 }
 
 #[test]
@@ -91,8 +102,11 @@ fn context_tracks_elapsed_time() {
     });
 
     let elapsed = context.elapsed();
-    assert!(elapsed >= Duration::from_millis(10),
-        "Elapsed time should be at least 10ms, got {:?}", elapsed);
+    assert!(
+        elapsed >= Duration::from_millis(10),
+        "Elapsed time should be at least 10ms, got {:?}",
+        elapsed
+    );
 }
 
 #[test]
@@ -103,7 +117,7 @@ fn multiple_signals_in_context() {
             emit_signal(ScalarSignal::maximize(
                 &format!("metric_{}", i),
                 i as f64 * 10.0,
-                50.0
+                50.0,
             ));
         }
     });

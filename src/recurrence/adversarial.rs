@@ -142,39 +142,21 @@ impl AdversarialGenerator {
         let mut cases = vec![];
 
         if type_hint.contains("String") || type_hint.contains("str") || type_hint.contains("&str") {
-            cases.push(EdgeCase::empty(
-                "Empty string",
-                r#""""#,
-            ));
-            cases.push(EdgeCase::empty(
-                "Whitespace only",
-                r#""   ""#,
-            ));
-            cases.push(EdgeCase::empty(
-                "Newline only",
-                r#""\n""#,
-            ));
+            cases.push(EdgeCase::empty("Empty string", r#""""#));
+            cases.push(EdgeCase::empty("Whitespace only", r#""   ""#));
+            cases.push(EdgeCase::empty("Newline only", r#""\n""#));
         }
 
         if type_hint.contains("Vec") || type_hint.contains("slice") || type_hint.contains("&[") {
-            cases.push(EdgeCase::empty(
-                "Empty collection",
-                "vec![]",
-            ));
+            cases.push(EdgeCase::empty("Empty collection", "vec![]"));
         }
 
         if type_hint.contains("Option") {
-            cases.push(EdgeCase::empty(
-                "None value",
-                "None",
-            ));
+            cases.push(EdgeCase::empty("None value", "None"));
         }
 
         if type_hint.contains("Result") {
-            cases.push(EdgeCase::empty(
-                "Err variant",
-                "Err(\"error\")",
-            ));
+            cases.push(EdgeCase::empty("Err variant", "Err(\"error\")"));
         }
 
         cases
@@ -202,7 +184,10 @@ impl AdversarialGenerator {
             cases.push(EdgeCase::boundary("Max unsigned", "u64::MAX"));
             cases.push(EdgeCase::boundary("Zero", "0"));
             cases.push(EdgeCase::boundary("One", "1"));
-            cases.push(EdgeCase::boundary("Overflow (MAX + 1)", "u64::MAX.wrapping_add(1)"));
+            cases.push(EdgeCase::boundary(
+                "Overflow (MAX + 1)",
+                "u64::MAX.wrapping_add(1)",
+            ));
         }
 
         // Floats
@@ -219,7 +204,10 @@ impl AdversarialGenerator {
         if type_hint.contains("Vec") || type_hint.contains("slice") {
             cases.push(EdgeCase::boundary("Single element", "vec![x]"));
             cases.push(EdgeCase::boundary("Two elements (pair)", "vec![x, y]"));
-            cases.push(EdgeCase::boundary("Very large collection", "vec![x; 1_000_000]"));
+            cases.push(EdgeCase::boundary(
+                "Very large collection",
+                "vec![x; 1_000_000]",
+            ));
         }
 
         // Strings (length and character boundaries)
@@ -281,10 +269,7 @@ impl AdversarialGenerator {
                 "SQL injection",
                 r#"'; DROP TABLE users; --"#,
             ));
-            cases.push(EdgeCase::malicious(
-                "Command injection",
-                r#"; rm -rf / #"#,
-            ));
+            cases.push(EdgeCase::malicious("Command injection", r#"; rm -rf / #"#));
             cases.push(EdgeCase::malicious(
                 "XSS injection",
                 r#"<script>alert('xss')</script>"#,
@@ -299,10 +284,7 @@ impl AdversarialGenerator {
                 "Path traversal (windows)",
                 r"..\..\..\..\windows\system32\config\sam",
             ));
-            cases.push(EdgeCase::malicious(
-                "Absolute path",
-                "/etc/passwd",
-            ));
+            cases.push(EdgeCase::malicious("Absolute path", "/etc/passwd"));
 
             // Unicode abuse
             cases.push(EdgeCase::malicious(
@@ -323,20 +305,14 @@ impl AdversarialGenerator {
             ));
 
             // Buffer overflow
-            cases.push(EdgeCase::malicious(
-                "Very long string",
-                "[10MB of 'A']",
-            ));
+            cases.push(EdgeCase::malicious("Very long string", "[10MB of 'A']"));
             cases.push(EdgeCase::malicious(
                 "Repeated pattern",
                 "AAAA".repeat(1_000_000).as_str(),
             ));
 
             // Format string
-            cases.push(EdgeCase::malicious(
-                "Format string attack",
-                "%s%s%s%s%s%s",
-            ));
+            cases.push(EdgeCase::malicious("Format string attack", "%s%s%s%s%s%s"));
 
             // Newline injection
             cases.push(EdgeCase::malicious(
@@ -346,7 +322,11 @@ impl AdversarialGenerator {
         }
 
         // Integer overflow/underflow
-        if type_hint.contains("i32") || type_hint.contains("i64") || type_hint.contains("u32") || type_hint.contains("u64") {
+        if type_hint.contains("i32")
+            || type_hint.contains("i64")
+            || type_hint.contains("u32")
+            || type_hint.contains("u64")
+        {
             cases.push(EdgeCase::malicious(
                 "Integer overflow",
                 "MAX + 1 (wrapping or panic?)",
@@ -484,10 +464,10 @@ impl EdgeCaseKind {
     /// represent security and correctness bugs that only appear in production.
     pub fn priority(&self) -> u8 {
         match self {
-            Self::Malicious => 0,   // Security bugs
-            Self::Concurrent => 1,  // Correctness bugs under load
-            Self::Boundary => 2,    // Arithmetic bugs
-            Self::Empty => 3,       // Common but usually caught early
+            Self::Malicious => 0,  // Security bugs
+            Self::Concurrent => 1, // Correctness bugs under load
+            Self::Boundary => 2,   // Arithmetic bugs
+            Self::Empty => 3,      // Common but usually caught early
         }
     }
 }

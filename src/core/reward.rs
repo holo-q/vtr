@@ -57,11 +57,7 @@ impl RewardVector {
             return 0.0;
         }
 
-        let weighted_sum: f64 = self
-            .signals
-            .iter()
-            .map(|s| s.value() * s.weight())
-            .sum();
+        let weighted_sum: f64 = self.signals.iter().map(|s| s.value() * s.weight()).sum();
 
         weighted_sum / total_weight
     }
@@ -91,11 +87,7 @@ impl RewardVector {
                     signal_name: s.name().to_string(),
                     current: s.value(),
                     target: f64::NAN, // Unknown without concrete type
-                    suggestion: format!(
-                        "{} is {:.2} (target not met)",
-                        s.name(),
-                        s.value(),
-                    ),
+                    suggestion: format!("{} is {:.2} (target not met)", s.name(), s.value(),),
                 }
             })
             .collect()

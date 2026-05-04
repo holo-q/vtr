@@ -91,11 +91,7 @@ impl CoverageAnalyzer {
         for path in uncovered_paths {
             gaps.push(CoverageGap {
                 kind: self.categorize_path(path),
-                message: format!(
-                    "Uncovered: {} - {}",
-                    path,
-                    self.suggest_priority(path)
-                ),
+                message: format!("Uncovered: {} - {}", path, self.suggest_priority(path)),
                 paths: vec![path.clone()],
             });
         }
@@ -208,10 +204,10 @@ impl CoverageGapKind {
     /// highest priority because they affect correctness and security.
     pub fn priority(&self) -> u8 {
         match self {
-            Self::BelowThreshold => 0,     // Systematic issue
-            Self::UncoveredFunction => 1,  // Entire function untested
-            Self::UncoveredBranch => 2,    // Logic path untested
-            Self::UncoveredPath => 3,      // Specific line untested
+            Self::BelowThreshold => 0,    // Systematic issue
+            Self::UncoveredFunction => 1, // Entire function untested
+            Self::UncoveredBranch => 2,   // Logic path untested
+            Self::UncoveredPath => 3,     // Specific line untested
         }
     }
 }

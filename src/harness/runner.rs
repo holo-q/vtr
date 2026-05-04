@@ -3,8 +3,8 @@
 //! The `run_test()` function wraps test execution, capturing signals
 //! and traces, and producing a `VtrTestResult`.
 
+use super::{with_context, VtrTestResult};
 use std::panic::{catch_unwind, AssertUnwindSafe};
-use super::{VtrTestResult, with_context};
 
 /// Run a test function, capturing signals and traces
 ///
@@ -20,9 +20,7 @@ where
 {
     let ((result, context), duration) = {
         let start = std::time::Instant::now();
-        let (test_result, context) = with_context(|| {
-            catch_unwind(AssertUnwindSafe(test_fn))
-        });
+        let (test_result, context) = with_context(|| catch_unwind(AssertUnwindSafe(test_fn)));
         let duration = start.elapsed();
         ((test_result, context), duration)
     };

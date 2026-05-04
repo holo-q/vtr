@@ -78,8 +78,7 @@ impl Trigger {
             Self::FilesChanged(n) => ctx.files_changed >= *n,
             Self::NewModuleCreated => ctx.new_modules > 0,
             Self::TestCountDoubled => {
-                ctx.baseline_test_count > 0
-                    && ctx.test_count >= ctx.baseline_test_count * 2
+                ctx.baseline_test_count > 0 && ctx.test_count >= ctx.baseline_test_count * 2
             }
             Self::RewardPlateau { attempts } => ctx.plateau_count >= *attempts,
             Self::CoverageDropped { threshold } => ctx.coverage < *threshold,

@@ -27,11 +27,11 @@ use std::time::Duration;
 use x11rb::connection::Connection;
 
 use super::compare::{ComparisonResult, Tolerance};
-use super::session::XSession;
-use super::wm::WmSession;
-use super::state::WmStateSnapshot;
-use super::input::Input;
 use super::ewmh::Ewmh;
+use super::input::Input;
+use super::session::XSession;
+use super::state::WmStateSnapshot;
+use super::wm::WmSession;
 use super::{Result, Window};
 
 /// Run a test function on both xfwm4 and howm, compare results
@@ -67,23 +67,23 @@ where
     // Run on xfwm4 (reference)
     let xfwm4_state = {
         let session = XSession::builder().headless().build()?;
-        let wm = WmSession::builder()
-            .xfwm4()
-            .build(&session)?;
+        let wm = WmSession::builder().xfwm4().build(&session)?;
         test_fn(&session, &wm)?
     };
 
     // Run on howm (test subject)
     let howm_state = {
         let session = XSession::builder().headless().build()?;
-        let wm = WmSession::builder()
-            .howm()
-            .build(&session)?;
+        let wm = WmSession::builder().howm().build(&session)?;
         test_fn(&session, &wm)?
     };
 
     // Compare states
-    Ok(ComparisonResult::compare(&xfwm4_state, &howm_state, &tolerance))
+    Ok(ComparisonResult::compare(
+        &xfwm4_state,
+        &howm_state,
+        &tolerance,
+    ))
 }
 
 /// Run differential test against a single WM kind
@@ -99,13 +99,15 @@ where
 {
     let howm_state = {
         let session = XSession::builder().headless().build()?;
-        let wm = WmSession::builder()
-            .howm()
-            .build(&session)?;
+        let wm = WmSession::builder().howm().build(&session)?;
         test_fn(&session, &wm)?
     };
 
-    Ok(ComparisonResult::compare(reference_state, &howm_state, &tolerance))
+    Ok(ComparisonResult::compare(
+        reference_state,
+        &howm_state,
+        &tolerance,
+    ))
 }
 
 /// Context passed to differential test functions
@@ -159,9 +161,7 @@ impl<'a> DifferentialContext<'a> {
         super::sync::wait_for_with_interval(
             Duration::from_secs(5),
             Duration::from_millis(50),
-            || {
-                Ok(ewmh.has_state(window, state).unwrap_or(false))
-            },
+            || Ok(ewmh.has_state(window, state).unwrap_or(false)),
         )
     }
 }
@@ -182,7 +182,6 @@ pub enum SequenceEvent {
     // ═══════════════════════════════════════════════════════════════════════════════
     // WINDOW LIFECYCLE
     // ═══════════════════════════════════════════════════════════════════════════════
-
     /// Create a test window
     CreateWindow {
         name: String,
@@ -196,7 +195,6 @@ pub enum SequenceEvent {
     // ═══════════════════════════════════════════════════════════════════════════════
     // TIMING & CONTROL
     // ═══════════════════════════════════════════════════════════════════════════════
-
     /// Wait for a duration
     Wait { ms: u64 },
 
@@ -206,7 +204,6 @@ pub enum SequenceEvent {
     // ═══════════════════════════════════════════════════════════════════════════════
     // WINDOW STATE (EWMH _NET_WM_STATE)
     // ═══════════════════════════════════════════════════════════════════════════════
-
     /// Send EWMH maximize request (_NET_WM_STATE_MAXIMIZED_*)
     Maximize { window: String },
 
@@ -246,7 +243,6 @@ pub enum SequenceEvent {
     // ═══════════════════════════════════════════════════════════════════════════════
     // FOCUS & ACTIVATION
     // ═══════════════════════════════════════════════════════════════════════════════
-
     /// Activate window (give focus) via _NET_ACTIVE_WINDOW
     Activate { window: String },
 
@@ -262,7 +258,6 @@ pub enum SequenceEvent {
     // Tiles are calculated from workarea: the screen minus struts (panels).
     // This is the portable approach that works across WMs.
     // ═══════════════════════════════════════════════════════════════════════════════
-
     /// Tile window to left half of screen
     TileLeft { window: String },
 
@@ -290,7 +285,6 @@ pub enum SequenceEvent {
     // ═══════════════════════════════════════════════════════════════════════════════
     // WORKSPACES
     // ═══════════════════════════════════════════════════════════════════════════════
-
     /// Switch to workspace by index (0-based)
     SwitchWorkspace { index: u32 },
 
@@ -300,7 +294,6 @@ pub enum SequenceEvent {
     // ═══════════════════════════════════════════════════════════════════════════════
     // INPUT SIMULATION
     // ═══════════════════════════════════════════════════════════════════════════════
-
     /// Click at coordinates
     Click { x: i16, y: i16 },
 
@@ -308,7 +301,11 @@ pub enum SequenceEvent {
     MoveWindow { window: String, x: i16, y: i16 },
 
     /// Resize window (for layout verification)
-    ResizeWindow { window: String, width: u16, height: u16 },
+    ResizeWindow {
+        window: String,
+        width: u16,
+        height: u16,
+    },
 }
 
 impl SequenceBuilder {
@@ -354,9 +351,8 @@ impl SequenceBuilder {
 
     /// Add checkpoint for state capture
     pub fn checkpoint(mut self, name: impl Into<String>) -> Self {
-        self.events.push(SequenceEvent::Checkpoint {
-            name: name.into(),
-        });
+        self.events
+            .push(SequenceEvent::Checkpoint { name: name.into() });
         self
     }
 
@@ -629,8 +625,8 @@ impl TestSequence {
     ///
     /// Returns state snapshots captured at each checkpoint.
     pub fn execute(&self, session: &XSession, wm: &WmSession) -> Result<Vec<WmStateSnapshot>> {
-        use super::window::TestWindowBuilder;
         use super::input::button;
+        use super::window::TestWindowBuilder;
 
         let mut ctx = DifferentialContext::new(session, wm)?;
         let mut snapshots = Vec::new();
@@ -641,18 +637,18 @@ impl TestSequence {
         let screen_height = screen.height_in_pixels as u32;
 
         // Get workarea (screen minus struts) for tiling
-        let (wa_x, wa_y, wa_w, wa_h) = ctx.ewmh.get_workarea(
-            screen_width,
-            screen_height,
-        )?;
+        let (wa_x, wa_y, wa_w, wa_h) = ctx.ewmh.get_workarea(screen_width, screen_height)?;
 
         for event in &self.events {
             match event {
                 // ═══════════════════════════════════════════════════════════════════
                 // WINDOW LIFECYCLE
                 // ═══════════════════════════════════════════════════════════════════
-
-                SequenceEvent::CreateWindow { name, width, height } => {
+                SequenceEvent::CreateWindow {
+                    name,
+                    width,
+                    height,
+                } => {
                     let mut builder = TestWindowBuilder::new(wm.conn())
                         .title(name)
                         .size(*width, *height);
@@ -671,7 +667,6 @@ impl TestSequence {
                 // ═══════════════════════════════════════════════════════════════════
                 // TIMING & CONTROL
                 // ═══════════════════════════════════════════════════════════════════
-
                 SequenceEvent::Wait { ms } => {
                     ctx.wait(Duration::from_millis(*ms));
                 }
@@ -683,18 +678,20 @@ impl TestSequence {
                 // ═══════════════════════════════════════════════════════════════════
                 // WINDOW STATE
                 // ═══════════════════════════════════════════════════════════════════
-
                 SequenceEvent::Maximize { window } => {
                     if let Some(&win_id) = ctx.windows.get(window) {
-                        ctx.ewmh.change_state(win_id, 1, "_NET_WM_STATE_MAXIMIZED_VERT")?;
-                        ctx.ewmh.change_state(win_id, 1, "_NET_WM_STATE_MAXIMIZED_HORZ")?;
+                        ctx.ewmh
+                            .change_state(win_id, 1, "_NET_WM_STATE_MAXIMIZED_VERT")?;
+                        ctx.ewmh
+                            .change_state(win_id, 1, "_NET_WM_STATE_MAXIMIZED_HORZ")?;
                         ctx.wait(Duration::from_millis(100));
                     }
                 }
 
                 SequenceEvent::Fullscreen { window } => {
                     if let Some(&win_id) = ctx.windows.get(window) {
-                        ctx.ewmh.change_state(win_id, 1, "_NET_WM_STATE_FULLSCREEN")?;
+                        ctx.ewmh
+                            .change_state(win_id, 1, "_NET_WM_STATE_FULLSCREEN")?;
                         ctx.wait(Duration::from_millis(100));
                     }
                 }
@@ -773,7 +770,6 @@ impl TestSequence {
                 // ═══════════════════════════════════════════════════════════════════
                 // FOCUS & ACTIVATION
                 // ═══════════════════════════════════════════════════════════════════
-
                 SequenceEvent::Activate { window } => {
                     if let Some(&win_id) = ctx.windows.get(window) {
                         ctx.ewmh.activate_window(win_id)?;
@@ -804,16 +800,10 @@ impl TestSequence {
                 // Tiling is implemented via move/resize to calculated positions.
                 // This is portable across WMs since EWMH doesn't define tile actions.
                 // ═══════════════════════════════════════════════════════════════════
-
                 SequenceEvent::TileLeft { window } => {
                     if let Some(&win_id) = ctx.windows.get(window) {
-                        ctx.ewmh.move_resize_window(
-                            win_id,
-                            wa_x,
-                            wa_y,
-                            wa_w / 2,
-                            wa_h,
-                        )?;
+                        ctx.ewmh
+                            .move_resize_window(win_id, wa_x, wa_y, wa_w / 2, wa_h)?;
                         ctx.wait(Duration::from_millis(100));
                     }
                 }
@@ -833,13 +823,8 @@ impl TestSequence {
 
                 SequenceEvent::TileUp { window } => {
                     if let Some(&win_id) = ctx.windows.get(window) {
-                        ctx.ewmh.move_resize_window(
-                            win_id,
-                            wa_x,
-                            wa_y,
-                            wa_w,
-                            wa_h / 2,
-                        )?;
+                        ctx.ewmh
+                            .move_resize_window(win_id, wa_x, wa_y, wa_w, wa_h / 2)?;
                         ctx.wait(Duration::from_millis(100));
                     }
                 }
@@ -859,13 +844,8 @@ impl TestSequence {
 
                 SequenceEvent::TileUpLeft { window } => {
                     if let Some(&win_id) = ctx.windows.get(window) {
-                        ctx.ewmh.move_resize_window(
-                            win_id,
-                            wa_x,
-                            wa_y,
-                            wa_w / 2,
-                            wa_h / 2,
-                        )?;
+                        ctx.ewmh
+                            .move_resize_window(win_id, wa_x, wa_y, wa_w / 2, wa_h / 2)?;
                         ctx.wait(Duration::from_millis(100));
                     }
                 }
@@ -912,7 +892,6 @@ impl TestSequence {
                 // ═══════════════════════════════════════════════════════════════════
                 // WORKSPACES
                 // ═══════════════════════════════════════════════════════════════════
-
                 SequenceEvent::SwitchWorkspace { index } => {
                     ctx.ewmh.switch_desktop(*index)?;
                     ctx.wait(Duration::from_millis(100));
@@ -928,7 +907,6 @@ impl TestSequence {
                 // ═══════════════════════════════════════════════════════════════════
                 // INPUT SIMULATION
                 // ═══════════════════════════════════════════════════════════════════
-
                 SequenceEvent::Click { x, y } => {
                     ctx.input.click(*x, *y, button::LEFT)?;
                     ctx.wait(Duration::from_millis(50));
@@ -949,7 +927,11 @@ impl TestSequence {
                     }
                 }
 
-                SequenceEvent::ResizeWindow { window, width, height } => {
+                SequenceEvent::ResizeWindow {
+                    window,
+                    width,
+                    height,
+                } => {
                     if let Some(&win_id) = ctx.windows.get(window) {
                         // Get current position to preserve it
                         let (px, py) = ctx.ewmh.get_position(win_id)?;
@@ -1019,7 +1001,7 @@ macro_rules! differential_test {
     ($name:ident, $sequence:expr) => {
         #[test]
         fn $name() {
-            use $crate::x11::{run_sequence_differential, Tolerance, TestCollector, TestResult};
+            use $crate::x11::{run_sequence_differential, TestCollector, TestResult, Tolerance};
 
             let sequence = $sequence;
             let tolerance = Tolerance::relaxed();
@@ -1034,7 +1016,10 @@ macro_rules! differential_test {
                 if result.equivalent {
                     collector = collector.add($crate::TestResult::pass(
                         format!("checkpoint_{}", i),
-                        format!("{}/{} windows matched", result.windows_matched, result.windows_compared),
+                        format!(
+                            "{}/{} windows matched",
+                            result.windows_matched, result.windows_compared
+                        ),
                     ));
                 } else {
                     collector = collector.add($crate::TestResult::fail(

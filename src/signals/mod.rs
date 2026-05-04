@@ -5,14 +5,14 @@
 //! and gradients that guide AI improvement.
 
 mod binary;
+mod gradient;
 mod scalar;
 mod vector;
-mod gradient;
 
 pub use binary::BinarySignal;
-pub use scalar::ScalarSignal;
-pub use vector::{VectorSignal, Dimension};
 pub use gradient::GradientSignal;
+pub use scalar::ScalarSignal;
+pub use vector::{Dimension, VectorSignal};
 
 /// Direction hint for optimization
 #[derive(Debug, Clone, Copy, PartialEq)]
@@ -37,7 +37,9 @@ pub trait RewardSignal: Send + Sync {
     fn normalized(&self) -> f64;
 
     /// Weight for aggregation (default 1.0)
-    fn weight(&self) -> f64 { 1.0 }
+    fn weight(&self) -> f64 {
+        1.0
+    }
 
     /// Direction for improvement
     fn direction(&self) -> Direction;
