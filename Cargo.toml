@@ -5,10 +5,10 @@ members = [".", "vtr-macros"]
 name = "vtr"
 version = "0.1.0"
 edition = "2021"
-authors = ["nuck"]
+authors = ["holo-q"]
 license = "MIT"
-description = "VTR (Verifier-Trace-Reward) orchestration protocol for AI-assisted development"
-repository = "https://github.com/nuck/vtr"
+description = "Multi-dimensional AI-assisted testing framework with tracing, signal rewards, and continuous feedback for agent guidance"
+repository = "https://github.com/holo-q/vtr"
 keywords = ["testing", "ai", "orchestration", "verification"]
 categories = ["development-tools::testing"]
 
